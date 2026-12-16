@@ -1,0 +1,153 @@
+{
+  "schemaVersion": 1,
+  "id": "dropshipping",
+  "version": "0.1.0",
+  "kind": "capability",
+  "status": "stable",
+  "description": "Supplier mapping and a scheduled sync of stock, cost and shipping times from a supplier feed (generic HTTPS JSON adapter, SSRF-guarded). The feed never sets retail prices; new SKUs arrive as drafts; products are paused when cost reaches price.",
+  "activatesWhen": {
+    "businessModels": [
+      "dropshipping"
+    ]
+  },
+  "requires": [
+    "physical-goods"
+  ],
+  "conflictsWith": [],
+  "questions": [
+    {
+      "id": "supplierSyncHours",
+      "prompt": "How often to sync supplier stock (hours)?",
+      "type": "integer",
+      "default": 24,
+      "integer": {
+        "min": 1,
+        "max": 168
+      }
+    }
+  ],
+  "contributes": {
+    "features": [
+      "supplier-mapping",
+      "catalog-sync",
+      "shipping-time-messaging"
+    ],
+    "dataModels": {
+      "fragments": [
+        "schema/dropshipping.prisma.fragment"
+      ],
+      "extends": []
+    },
+    "checkoutSteps": [],
+    "layouts": {
+      "productPage.shippingTime": "src/components/slots/ShippingTime.tsx",
+      "admin.supplierSync": "src/components/slots/SupplierSync.tsx"
+    },
+    "routes": [
+      {
+        "path": "/api/admin/suppliers/sync",
+        "kind": "api",
+        "access": "admin",
+        "methods": [
+          "POST"
+        ],
+        "rateLimit": "strict",
+        "resource": "supplier"
+      },
+      {
+        "path": "/api/admin/suppliers/products/[id]/activate",
+        "kind": "api",
+        "access": "admin",
+        "methods": [
+          "POST"
+        ],
+        "rateLimit": "strict",
+        "resource": "product"
+      }
+    ],
+    "env": [
+      {
+        "name": "SUPPLIER_API_BASE_URL",
+        "required": false,
+        "secret": false,
+        "validator": "https-url"
+      },
+      {
+        "name": "SUPPLIER_API_KEY",
+        "required": false,
+        "secret": true,
+        "validator": "nonempty"
+      }
+    ],
+    "seed": [
+      "prisma/seeds/dropshipping.ts"
+    ]
+  },
+  "security": {
+    "threatModel": "docs/threats/dropshipping.md",
+    "assets": [
+      "supplier credentials",
+      "supplier catalog data"
+    ],
+    "trustBoundaries": [
+      {
+        "from": "store server",
+        "to": "supplier API",
+        "data": "catalog and stock sync"
+      },
+      {
+        "from": "supplier API",
+        "to": "store server",
+        "data": "untrusted product data"
+      }
+    ],
+    "requiredControls": [
+      "audit-log",
+      "output-encoding",
+      "server-side-pricing",
+      "ssrf-guard",
+      "zod-boundary-validation"
+    ],
+    "abuseCases": [
+      {
+        "id": "DRP-01",
+        "description": "Supplier URL setting points the server at internal services or cloud metadata.",
+        "stride": [
+          "I",
+          "E"
+        ],
+        "mitigatedBy": [
+          "ssrf-guard"
+        ],
+        "test": "tests/security/dropshipping-ssrf.test.ts"
+      },
+      {
+        "id": "DRP-02",
+        "description": "Supplier feed injects script into product descriptions.",
+        "stride": [
+          "T"
+        ],
+        "mitigatedBy": [
+          "output-encoding",
+          "zod-boundary-validation"
+        ],
+        "test": "tests/security/dropshipping-feed-xss.test.ts"
+      },
+      {
+        "id": "DRP-03",
+        "description": "Supplier feed changes the retail price shown to customers.",
+        "stride": [
+          "T"
+        ],
+        "mitigatedBy": [
+          "server-side-pricing",
+          "audit-log"
+        ],
+        "test": "tests/security/dropshipping-price-sync.test.ts"
+      }
+    ],
+    "securityTests": [
+      "tests/security/dropshipping-*.test.ts"
+    ]
+  }
+}

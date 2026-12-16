@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 1,
+  "generator": {
+    "name": "create-oecom-store",
+    "version": "0.1.0"
+  },
+  "project": {
+    "name": "evil-store",
+    "displayName": "Evil Store",
+    "packageManager": "pnpm"
+  },
+  "answers": {
+    "productTypes": [
+      "physical"
+    ],
+    "businessModels": [
+      "one-time"
+    ],
+    "customerType": "b2c",
+    "niche": {
+      "preset": "generic",
+      "label": "<script>alert(1)</script>"
+    },
+    "region": "none",
+    "followUps": {}
+  },
+  "template": {
+    "source": "builtin",
+    "id": "atelier"
+  }
+}

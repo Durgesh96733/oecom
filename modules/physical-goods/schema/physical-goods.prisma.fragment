@@ -1,0 +1,56 @@
+// physical-goods: variants, addresses, shipping methods, shipments.
+
+model Variant {
+  id         String     @id @default(cuid())
+  productId  String
+  product    Product    @relation(fields: [productId], references: [id], onDelete: Cascade)
+  sku        String     @unique
+  name       String
+  // null = use the product's price
+  priceMinor Int?
+  // null = not tracked
+  stock      Int?
+  active     Boolean    @default(true)
+  cartLines  CartLine[]
+  @@index([productId])
+}
+
+model Address {
+  id         String   @id @default(cuid())
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  fullName   String
+  line1      String
+  line2      String?
+  city       String
+  region     String?
+  postalCode String
+  country    String
+  phone      String?
+  createdAt  DateTime @default(now())
+  @@index([userId])
+}
+
+model ShippingMethod {
+  id           String  @id @default(cuid())
+  name         String
+  // Comma-separated ISO 3166-1 alpha-2 codes, or "*" for every other country.
+  countries    String
+  currency     String
+  priceMinor   Int
+  // Free when the order subtotal reaches this amount (null = never free).
+  freeOverMinor Int?
+  minDays      Int
+  maxDays      Int
+  active       Boolean @default(true)
+}
+
+model Shipment {
+  id             String   @id @default(cuid())
+  orderId        String
+  order          Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  carrier        String
+  trackingNumber String
+  shippedAt      DateTime @default(now())
+  @@index([orderId])
+}

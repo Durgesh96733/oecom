@@ -1,0 +1,268 @@
+{
+  "schemaVersion": 1,
+  "id": "region-in",
+  "version": "0.1.0",
+  "kind": "region-pack",
+  "status": "stable",
+  "description": "India pack: Razorpay hosted Payment Links (UPI, cards, netbanking), cash on delivery (pay-later, D16), GST-inclusive prices with GST tax invoices (CGST/SGST or IGST), buyer GSTIN for business buyers, INR formatting.",
+  "activatesWhen": {
+    "region": [
+      "in"
+    ]
+  },
+  "requires": [],
+  "conflictsWith": [],
+  "questions": [
+    {
+      "id": "codEnabled",
+      "prompt": "Offer cash on delivery (physical-only carts)?",
+      "type": "confirm",
+      "default": true,
+      "askWhen": {
+        "productTypes": [
+          "physical",
+          "perishable"
+        ]
+      }
+    },
+    {
+      "id": "gstRegistered",
+      "prompt": "Is the business GST-registered?",
+      "type": "confirm",
+      "default": true
+    }
+  ],
+  "contributes": {
+    "features": [
+      "razorpay",
+      "upi",
+      "cod",
+      "gst-invoice",
+      "inr-format"
+    ],
+    "dataModels": {
+      "fragments": [
+        "schema/region-in.prisma.fragment"
+      ],
+      "extends": [
+        {
+          "model": "Product",
+          "field": "gstRateBp",
+          "definition": "Int @default(1800)"
+        },
+        {
+          "model": "Product",
+          "field": "hsnCode",
+          "definition": "String?"
+        },
+        {
+          "model": "OrderLine",
+          "field": "gstRateBp",
+          "definition": "Int?"
+        },
+        {
+          "model": "OrderLine",
+          "field": "hsnCode",
+          "definition": "String?"
+        },
+        {
+          "model": "Order",
+          "field": "gstInvoiceNumber",
+          "definition": "String? @unique"
+        },
+        {
+          "model": "Order",
+          "field": "gstInvoiceDate",
+          "definition": "DateTime?"
+        },
+        {
+          "model": "Order",
+          "field": "placeOfSupply",
+          "definition": "String?"
+        },
+        {
+          "model": "Order",
+          "field": "buyerGstin",
+          "definition": "String?"
+        }
+      ]
+    },
+    "checkoutSteps": [
+      {
+        "id": "gst-details",
+        "order": 28,
+        "component": "src/components/checkout/GstDetails.tsx",
+        "serverHandler": "src/server/checkout/gst-details.ts",
+        "when": "buyer-is-company"
+      }
+    ],
+    "layouts": {
+      "orderDetail.taxInvoice": "src/components/slots/GstInvoiceLink.tsx"
+    },
+    "routes": [
+      {
+        "path": "/account/orders/[id]/gst-invoice",
+        "kind": "page",
+        "access": "customer",
+        "methods": [
+          "GET"
+        ],
+        "resource": "invoice"
+      }
+    ],
+    "env": [
+      {
+        "name": "RAZORPAY_KEY_ID",
+        "required": false,
+        "secret": false,
+        "validator": "razorpay-key-id"
+      },
+      {
+        "name": "RAZORPAY_KEY_SECRET",
+        "required": false,
+        "secret": true,
+        "validator": "razorpay-secret"
+      },
+      {
+        "name": "RAZORPAY_WEBHOOK_SECRET",
+        "required": false,
+        "secret": true,
+        "validator": "secret-32"
+      },
+      {
+        "name": "STORE_GSTIN",
+        "required": false,
+        "secret": false,
+        "validator": "gstin"
+      }
+    ],
+    "seed": [
+      "prisma/seeds/region-in.ts"
+    ],
+    "hooks": "src/modules/region-in/hooks.ts"
+  },
+  "security": {
+    "threatModel": "docs/threats/region-in.md",
+    "assets": [
+      "Razorpay key and webhook secrets",
+      "order payment state",
+      "COD orders (stock reserved without payment)",
+      "GST invoice data and numbering"
+    ],
+    "trustBoundaries": [
+      {
+        "from": "store server",
+        "to": "Razorpay API",
+        "data": "payment link built from the stored order"
+      },
+      {
+        "from": "Razorpay",
+        "to": "payment webhook (core)",
+        "data": "payment_link events"
+      },
+      {
+        "from": "customer",
+        "to": "checkout (cash on delivery)",
+        "data": "payment method choice"
+      },
+      {
+        "from": "company buyer",
+        "to": "GST details step",
+        "data": "GSTIN"
+      }
+    ],
+    "requiredControls": [
+      "admin-mfa-required",
+      "audit-log",
+      "integer-money",
+      "no-secrets-in-client-bundle",
+      "object-level-authz",
+      "order-state-machine",
+      "pii-minimization",
+      "rate-limit-sensitive",
+      "safe-redirects",
+      "server-side-pricing",
+      "ssrf-guard",
+      "webhook-amount-match",
+      "webhook-idempotency",
+      "webhook-replay-window",
+      "webhook-signature-verify",
+      "zod-boundary-validation"
+    ],
+    "abuseCases": [
+      {
+        "id": "IN-01",
+        "description": "Forged, tampered or replayed Razorpay webhook marks an order paid, or pays a different amount.",
+        "stride": [
+          "S",
+          "T"
+        ],
+        "mitigatedBy": [
+          "webhook-signature-verify",
+          "webhook-replay-window",
+          "webhook-idempotency",
+          "webhook-amount-match"
+        ],
+        "test": "tests/security/region-in-webhook.test.ts"
+      },
+      {
+        "id": "IN-02",
+        "description": "Cash on delivery used for goods that are delivered before payment is possible (downloads, subscriptions), above the value cap, or to lock up stock with many open orders.",
+        "stride": [
+          "E",
+          "D"
+        ],
+        "mitigatedBy": [
+          "order-state-machine",
+          "rate-limit-sensitive",
+          "server-side-pricing"
+        ],
+        "test": "tests/security/region-in-cod.test.ts"
+      },
+      {
+        "id": "IN-03",
+        "description": "A customer marks their own COD order paid, or a payment is recorded twice or for another amount.",
+        "stride": [
+          "E",
+          "T"
+        ],
+        "mitigatedBy": [
+          "admin-mfa-required",
+          "order-state-machine",
+          "audit-log"
+        ],
+        "test": "tests/security/region-in-cod.test.ts"
+      },
+      {
+        "id": "IN-04",
+        "description": "GST computed from client data, an invalid GSTIN accepted, invoice numbers duplicated, or another customer's GST invoice read.",
+        "stride": [
+          "T",
+          "I"
+        ],
+        "mitigatedBy": [
+          "server-side-pricing",
+          "zod-boundary-validation",
+          "object-level-authz"
+        ],
+        "test": "tests/security/region-in-gst.test.ts"
+      },
+      {
+        "id": "IN-05",
+        "description": "Payment redirect to a non-Razorpay host, or the Razorpay API call reaches an attacker-chosen URL.",
+        "stride": [
+          "S",
+          "I"
+        ],
+        "mitigatedBy": [
+          "safe-redirects",
+          "ssrf-guard"
+        ],
+        "test": "tests/security/region-in-webhook.test.ts"
+      }
+    ],
+    "securityTests": [
+      "tests/security/region-in-*.test.ts"
+    ]
+  }
+}

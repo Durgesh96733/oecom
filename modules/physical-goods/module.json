@@ -1,0 +1,277 @@
+{
+  "schemaVersion": 1,
+  "id": "physical-goods",
+  "version": "0.1.0",
+  "kind": "capability",
+  "status": "stable",
+  "description": "Physical products: variants with their own price and stock, saved addresses, shipping zones and methods, shipments with tracking.",
+  "activatesWhen": {
+    "anyOf": [
+      {
+        "productTypes": [
+          "physical",
+          "perishable"
+        ]
+      },
+      {
+        "businessModels": [
+          "dropshipping",
+          "print-on-demand"
+        ]
+      }
+    ]
+  },
+  "requires": [],
+  "conflictsWith": [],
+  "questions": [
+    {
+      "id": "trackInventory",
+      "prompt": "Track stock levels and block overselling?",
+      "type": "confirm",
+      "default": true
+    },
+    {
+      "id": "shipsInternationally",
+      "prompt": "Do you ship internationally?",
+      "type": "confirm",
+      "default": false
+    }
+  ],
+  "contributes": {
+    "features": [
+      "variants",
+      "inventory",
+      "shipping-zones",
+      "shipping-methods",
+      "addresses",
+      "shipments",
+      "fulfilment"
+    ],
+    "dataModels": {
+      "fragments": [
+        "schema/physical-goods.prisma.fragment"
+      ],
+      "extends": [
+        {
+          "model": "Product",
+          "field": "variants",
+          "definition": "Variant[]"
+        },
+        {
+          "model": "CartLine",
+          "field": "variant",
+          "definition": "Variant? @relation(fields: [variantId], references: [id])"
+        },
+        {
+          "model": "User",
+          "field": "addresses",
+          "definition": "Address[]"
+        },
+        {
+          "model": "Order",
+          "field": "shipments",
+          "definition": "Shipment[]"
+        },
+        {
+          "model": "Order",
+          "field": "shippingAddress",
+          "definition": "String?"
+        },
+        {
+          "model": "Order",
+          "field": "shippingMethodName",
+          "definition": "String?"
+        }
+      ]
+    },
+    "checkoutSteps": [
+      {
+        "id": "shipping-address",
+        "order": 30,
+        "component": "src/components/checkout/ShippingAddress.tsx",
+        "serverHandler": "src/server/checkout/shipping-address.ts",
+        "when": "cart-has-physical"
+      },
+      {
+        "id": "shipping-method",
+        "order": 40,
+        "component": "src/components/checkout/ShippingMethod.tsx",
+        "serverHandler": "src/server/checkout/shipping-method.ts",
+        "when": "cart-has-physical"
+      }
+    ],
+    "layouts": {
+      "productPage.variantPicker": "src/components/slots/VariantPicker.tsx",
+      "productPage.shippingInfo": "src/components/slots/ShippingInfo.tsx",
+      "cart.shippingEstimate": "src/components/slots/ShippingEstimate.tsx",
+      "account.addresses": "src/components/slots/AccountAddresses.tsx",
+      "orderDetail.shipping": "src/components/slots/OrderShipping.tsx",
+      "admin.shipments": "src/components/slots/AdminShipments.tsx"
+    },
+    "routes": [
+      {
+        "path": "/api/account/addresses",
+        "kind": "api",
+        "access": "customer",
+        "methods": [
+          "GET",
+          "POST"
+        ],
+        "rateLimit": "strict",
+        "resource": "address"
+      },
+      {
+        "path": "/api/account/addresses/[id]",
+        "kind": "api",
+        "access": "customer",
+        "methods": [
+          "GET",
+          "PATCH",
+          "DELETE"
+        ],
+        "rateLimit": "strict",
+        "resource": "address"
+      },
+      {
+        "path": "/api/admin/orders/[id]/ship",
+        "kind": "api",
+        "access": "admin",
+        "methods": [
+          "POST"
+        ],
+        "rateLimit": "strict",
+        "resource": "order"
+      }
+    ],
+    "env": [],
+    "seed": [
+      "prisma/seeds/physical-goods.ts"
+    ],
+    "hooks": "src/modules/physical-goods/hooks.ts"
+  },
+  "security": {
+    "threatModel": "docs/threats/physical-goods.md",
+    "assets": [
+      "variant stock levels",
+      "shipping prices and free-shipping thresholds",
+      "customer addresses (PII)",
+      "shipment and tracking data",
+      "admin fulfilment action"
+    ],
+    "trustBoundaries": [
+      {
+        "from": "browser",
+        "to": "cart and checkout steps",
+        "data": "product/variant ids, quantities, address fields, shipping method id"
+      },
+      {
+        "from": "browser",
+        "to": "address API",
+        "data": "address CRUD"
+      },
+      {
+        "from": "admin browser",
+        "to": "fulfilment API",
+        "data": "carrier, tracking number"
+      }
+    ],
+    "requiredControls": [
+      "admin-mfa-required",
+      "admin-route-isolation",
+      "audit-log",
+      "central-policy-deny-default",
+      "inventory-row-lock",
+      "object-level-authz",
+      "order-state-machine",
+      "output-encoding",
+      "pii-minimization",
+      "quantity-bounds",
+      "rate-limit-sensitive",
+      "server-side-pricing",
+      "zod-boundary-validation"
+    ],
+    "abuseCases": [
+      {
+        "id": "PHY-01",
+        "description": "Two buyers check out the last unit of a variant at the same time and both succeed.",
+        "stride": [
+          "T"
+        ],
+        "mitigatedBy": [
+          "inventory-row-lock"
+        ],
+        "test": "tests/security/physical-goods-variants.test.ts"
+      },
+      {
+        "id": "PHY-02",
+        "description": "Client chooses a variant of another product, an inactive variant, or omits the variant to pay the base price.",
+        "stride": [
+          "T"
+        ],
+        "mitigatedBy": [
+          "server-side-pricing",
+          "zod-boundary-validation"
+        ],
+        "test": "tests/security/physical-goods-variants.test.ts"
+      },
+      {
+        "id": "PHY-03",
+        "description": "Client sends a shipping price or picks a method that does not serve the address country.",
+        "stride": [
+          "T"
+        ],
+        "mitigatedBy": [
+          "server-side-pricing",
+          "zod-boundary-validation"
+        ],
+        "test": "tests/security/physical-goods-shipping.test.ts"
+      },
+      {
+        "id": "PHY-04",
+        "description": "Customer reads, edits, deletes or checks out with another customer's saved address.",
+        "stride": [
+          "I",
+          "E"
+        ],
+        "mitigatedBy": [
+          "object-level-authz",
+          "central-policy-deny-default"
+        ],
+        "test": "tests/security/physical-goods-addresses.test.ts"
+      },
+      {
+        "id": "PHY-05",
+        "description": "Address fields carry markup or oversized input, or unlimited addresses are created.",
+        "stride": [
+          "T",
+          "D"
+        ],
+        "mitigatedBy": [
+          "zod-boundary-validation",
+          "output-encoding",
+          "pii-minimization",
+          "rate-limit-sensitive"
+        ],
+        "test": "tests/security/physical-goods-addresses.test.ts"
+      },
+      {
+        "id": "PHY-06",
+        "description": "Customer or admin without 2FA marks an order shipped, or an unpaid order is shipped.",
+        "stride": [
+          "E",
+          "R"
+        ],
+        "mitigatedBy": [
+          "admin-route-isolation",
+          "admin-mfa-required",
+          "order-state-machine",
+          "audit-log"
+        ],
+        "test": "tests/security/physical-goods-fulfilment.test.ts"
+      }
+    ],
+    "securityTests": [
+      "tests/security/physical-goods-*.test.ts"
+    ]
+  }
+}

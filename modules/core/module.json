@@ -1,0 +1,562 @@
+{
+  "schemaVersion": 1,
+  "id": "core",
+  "version": "0.1.0",
+  "kind": "core",
+  "status": "stable",
+  "description": "Catalog, cart, orders, accounts, admin, hosted payments, central authorization and the checkout engine every store starts from.",
+  "activatesWhen": "always",
+  "requires": [],
+  "conflictsWith": [],
+  "contributes": {
+    "features": [
+      "catalog",
+      "cart",
+      "orders",
+      "accounts",
+      "admin",
+      "hosted-payments",
+      "checkout-engine",
+      "audit-log",
+      "data-export",
+      "rate-limiting",
+      "security-headers"
+    ],
+    "dataModels": {
+      "fragments": [
+        "schema/core.prisma.fragment"
+      ],
+      "extends": []
+    },
+    "checkoutSteps": [
+      {
+        "id": "cart-review",
+        "order": 0,
+        "component": "src/components/checkout/CartReview.tsx",
+        "serverHandler": "src/server/checkout/cart-review.ts",
+        "when": "always"
+      },
+      {
+        "id": "account",
+        "order": 10,
+        "component": "src/components/checkout/AccountStep.tsx",
+        "serverHandler": "src/server/checkout/account.ts",
+        "when": "always"
+      },
+      {
+        "id": "payment",
+        "order": 60,
+        "component": "src/components/checkout/PaymentStep.tsx",
+        "when": "always"
+      },
+      {
+        "id": "review",
+        "order": 58,
+        "component": "src/components/checkout/ReviewStep.tsx",
+        "serverHandler": "src/server/checkout/review.ts",
+        "when": "always"
+      },
+      {
+        "id": "confirmation",
+        "order": 90,
+        "component": "src/components/checkout/Confirmation.tsx",
+        "when": "always"
+      }
+    ],
+    "layouts": {
+      "home.hero": "src/components/slots/Hero.tsx",
+      "catalog.grid": "src/components/slots/ProductGrid.tsx",
+      "productPage.gallery": "src/components/slots/Gallery.tsx",
+      "productPage.buyBox": "src/components/slots/BuyBox.tsx",
+      "cart.lines": "src/components/slots/CartLines.tsx",
+      "account.nav": "src/components/slots/AccountNav.tsx",
+      "orderDetail.main": "src/components/slots/OrderDetail.tsx",
+      "admin.nav": "src/components/slots/AdminNav.tsx",
+      "productPage.attributes": "src/components/slots/AttributeTable.tsx",
+      "catalog.filters": "src/components/slots/CatalogFilters.tsx"
+    },
+    "routes": [
+      {
+        "path": "/api/auth/[...all]",
+        "kind": "api",
+        "access": "public",
+        "methods": [
+          "GET",
+          "POST"
+        ],
+        "rateLimit": "auth"
+      },
+      {
+        "path": "/api/cart",
+        "kind": "api",
+        "access": "public",
+        "methods": [
+          "GET",
+          "POST",
+          "PATCH",
+          "DELETE"
+        ],
+        "rateLimit": "standard",
+        "resource": "cart"
+      },
+      {
+        "path": "/api/checkout/step/[step]",
+        "kind": "api",
+        "access": "public",
+        "methods": [
+          "POST"
+        ],
+        "rateLimit": "strict",
+        "resource": "checkout"
+      },
+      {
+        "path": "/api/checkout",
+        "kind": "api",
+        "access": "public",
+        "methods": [
+          "POST"
+        ],
+        "rateLimit": "strict",
+        "resource": "checkout"
+      },
+      {
+        "path": "/api/webhooks/payments",
+        "kind": "webhook",
+        "access": "signed-webhook",
+        "methods": [
+          "POST"
+        ],
+        "rateLimit": "standard"
+      },
+      {
+        "path": "/api/dev/test-payment",
+        "kind": "api",
+        "access": "customer",
+        "methods": [
+          "POST"
+        ],
+        "rateLimit": "strict",
+        "resource": "order"
+      },
+      {
+        "path": "/account/orders/[id]",
+        "kind": "page",
+        "access": "customer",
+        "methods": [
+          "GET"
+        ],
+        "resource": "order"
+      },
+      {
+        "path": "/api/account/export",
+        "kind": "api",
+        "access": "customer",
+        "methods": [
+          "POST"
+        ],
+        "rateLimit": "strict",
+        "resource": "account"
+      },
+      {
+        "path": "/api/account/delete",
+        "kind": "api",
+        "access": "customer",
+        "methods": [
+          "POST"
+        ],
+        "rateLimit": "strict",
+        "resource": "account"
+      },
+      {
+        "path": "/admin",
+        "kind": "page",
+        "access": "admin",
+        "methods": [
+          "GET"
+        ]
+      },
+      {
+        "path": "/api/health",
+        "kind": "api",
+        "access": "public",
+        "methods": [
+          "GET"
+        ]
+      },
+      {
+        "path": "/api/admin/orders/[id]/payment",
+        "kind": "api",
+        "access": "admin",
+        "methods": [
+          "POST"
+        ],
+        "rateLimit": "strict",
+        "resource": "order"
+      },
+      {
+        "path": "/api/admin/orders/[id]/cancel",
+        "kind": "api",
+        "access": "admin",
+        "methods": [
+          "POST"
+        ],
+        "rateLimit": "strict",
+        "resource": "order"
+      }
+    ],
+    "env": [
+      {
+        "name": "APP_ENV",
+        "required": true,
+        "secret": false,
+        "validator": "app-env"
+      },
+      {
+        "name": "APP_URL",
+        "required": true,
+        "secret": false,
+        "validator": "app-url"
+      },
+      {
+        "name": "DATABASE_URL",
+        "required": true,
+        "secret": true,
+        "validator": "db-url"
+      },
+      {
+        "name": "AUTH_SECRET",
+        "required": true,
+        "secret": true,
+        "validator": "secret-32"
+      },
+      {
+        "name": "PAYMENT_PROVIDER",
+        "required": true,
+        "secret": false,
+        "validator": "payment-provider"
+      },
+      {
+        "name": "STRIPE_SECRET_KEY",
+        "required": false,
+        "secret": true,
+        "validator": "stripe-secret-key"
+      },
+      {
+        "name": "STRIPE_WEBHOOK_SECRET",
+        "required": false,
+        "secret": true,
+        "validator": "stripe-webhook-secret"
+      },
+      {
+        "name": "EMAIL_PROVIDER",
+        "required": true,
+        "secret": false,
+        "validator": "email-provider"
+      },
+      {
+        "name": "EMAIL_FROM",
+        "required": false,
+        "secret": false,
+        "validator": "email"
+      },
+      {
+        "name": "RESEND_API_KEY",
+        "required": false,
+        "secret": true,
+        "validator": "nonempty"
+      },
+      {
+        "name": "TRUST_PROXY",
+        "required": false,
+        "secret": false,
+        "validator": "bool"
+      },
+      {
+        "name": "HIBP_CHECK",
+        "required": false,
+        "secret": false,
+        "validator": "bool"
+      }
+    ],
+    "seed": [
+      "prisma/seeds/core.ts"
+    ]
+  },
+  "security": {
+    "threatModel": "docs/threats/core.md",
+    "assets": [
+      "order totals and payment status",
+      "customer accounts and sessions",
+      "admin capability",
+      "provider secrets",
+      "audit log"
+    ],
+    "trustBoundaries": [
+      {
+        "from": "browser",
+        "to": "store server",
+        "data": "cart contents, checkout input, credentials"
+      },
+      {
+        "from": "payment provider",
+        "to": "payment webhook route",
+        "data": "payment events"
+      },
+      {
+        "from": "admin browser",
+        "to": "admin route group",
+        "data": "catalog, order and refund actions"
+      }
+    ],
+    "requiredControls": [
+      "admin-mfa-required",
+      "admin-route-isolation",
+      "argon2id-passwords",
+      "audit-log",
+      "breached-password-check",
+      "central-policy-deny-default",
+      "cors-allowlist",
+      "csp-nonce",
+      "csrf-protection",
+      "data-export-delete",
+      "env-validation-at-boot",
+      "generic-prod-errors",
+      "idempotency-key-checkout",
+      "integer-money",
+      "inventory-row-lock",
+      "no-account-enumeration",
+      "no-raw-sql",
+      "no-secrets-in-client-bundle",
+      "nonroot-container",
+      "object-level-authz",
+      "order-state-machine",
+      "output-encoding",
+      "pci-saq-a-hosted-payment",
+      "pii-log-redaction",
+      "pii-minimization",
+      "pinned-dependencies",
+      "quantity-bounds",
+      "rate-limit-auth",
+      "rate-limit-sensitive",
+      "safe-redirects",
+      "security-headers",
+      "server-side-pricing",
+      "session-cookie-hardening",
+      "session-rotation",
+      "single-use-hashed-tokens",
+      "webhook-amount-match",
+      "webhook-idempotency",
+      "webhook-replay-window",
+      "webhook-signature-verify",
+      "zod-boundary-validation"
+    ],
+    "abuseCases": [
+      {
+        "id": "CORE-01",
+        "description": "Client sends a lower price, total, or a different currency for a cart line.",
+        "stride": [
+          "T"
+        ],
+        "mitigatedBy": [
+          "server-side-pricing",
+          "integer-money"
+        ],
+        "test": "tests/security/core-price-tampering.test.ts"
+      },
+      {
+        "id": "CORE-02",
+        "description": "Negative, fractional or huge quantities produce refunds or overflowed totals.",
+        "stride": [
+          "T"
+        ],
+        "mitigatedBy": [
+          "quantity-bounds",
+          "integer-money"
+        ],
+        "test": "tests/security/core-price-tampering.test.ts"
+      },
+      {
+        "id": "CORE-03",
+        "description": "Forged, replayed or amount-mismatched payment webhook marks an order paid.",
+        "stride": [
+          "S",
+          "T"
+        ],
+        "mitigatedBy": [
+          "webhook-signature-verify",
+          "webhook-replay-window",
+          "webhook-amount-match",
+          "webhook-idempotency"
+        ],
+        "test": "tests/security/core-webhooks.test.ts"
+      },
+      {
+        "id": "CORE-04",
+        "description": "Customer reads another customer's order or export by changing an id.",
+        "stride": [
+          "I",
+          "E"
+        ],
+        "mitigatedBy": [
+          "object-level-authz",
+          "central-policy-deny-default"
+        ],
+        "test": "tests/security/core-authz.test.ts"
+      },
+      {
+        "id": "CORE-05",
+        "description": "Customer adds role=admin to a request (mass assignment) or reaches admin routes.",
+        "stride": [
+          "E"
+        ],
+        "mitigatedBy": [
+          "zod-boundary-validation",
+          "admin-route-isolation",
+          "audit-log"
+        ],
+        "test": "tests/security/core-authz.test.ts"
+      },
+      {
+        "id": "CORE-06",
+        "description": "Credential stuffing or account enumeration on sign-up, sign-in and password reset.",
+        "stride": [
+          "S",
+          "I"
+        ],
+        "mitigatedBy": [
+          "rate-limit-auth",
+          "no-account-enumeration",
+          "argon2id-passwords",
+          "breached-password-check"
+        ],
+        "test": "tests/security/core-auth.test.ts"
+      },
+      {
+        "id": "CORE-07",
+        "description": "Order moved from refunded back to paid, or fulfilled before paid.",
+        "stride": [
+          "T",
+          "R"
+        ],
+        "mitigatedBy": [
+          "order-state-machine",
+          "audit-log"
+        ],
+        "test": "tests/security/core-order-state.test.ts"
+      },
+      {
+        "id": "CORE-08",
+        "description": "Cross-site request places an order or changes account data.",
+        "stride": [
+          "T"
+        ],
+        "mitigatedBy": [
+          "csrf-protection"
+        ],
+        "test": "tests/security/core-http.test.ts"
+      },
+      {
+        "id": "CORE-09",
+        "description": "Script injected through product text runs in other users' browsers.",
+        "stride": [
+          "T",
+          "I"
+        ],
+        "mitigatedBy": [
+          "output-encoding",
+          "csp-nonce"
+        ],
+        "test": "tests/security/core-http.test.ts"
+      },
+      {
+        "id": "CORE-10",
+        "description": "Login redirect parameter sends users to an attacker site.",
+        "stride": [
+          "S"
+        ],
+        "mitigatedBy": [
+          "safe-redirects"
+        ],
+        "test": "tests/security/core-http.test.ts"
+      },
+      {
+        "id": "CORE-11",
+        "description": "Server secret ends up in the browser bundle, or the app starts with weak secrets.",
+        "stride": [
+          "I",
+          "E"
+        ],
+        "mitigatedBy": [
+          "no-secrets-in-client-bundle",
+          "env-validation-at-boot"
+        ],
+        "test": "tests/security/core-env.test.ts"
+      },
+      {
+        "id": "CORE-12",
+        "description": "Admin account taken over with a stolen password (no second factor).",
+        "stride": [
+          "S",
+          "E"
+        ],
+        "mitigatedBy": [
+          "admin-mfa-required",
+          "rate-limit-auth",
+          "audit-log"
+        ],
+        "test": "tests/security/core-authz.test.ts"
+      },
+      {
+        "id": "CORE-13",
+        "description": "Two buyers check out the last unit at the same time and both succeed.",
+        "stride": [
+          "T"
+        ],
+        "mitigatedBy": [
+          "inventory-row-lock",
+          "idempotency-key-checkout"
+        ],
+        "test": "tests/security/core-checkout.test.ts"
+      },
+      {
+        "id": "CORE-14",
+        "description": "Checkout steps skipped or submitted out of order to bypass required input.",
+        "stride": [
+          "T"
+        ],
+        "mitigatedBy": [
+          "zod-boundary-validation",
+          "server-side-pricing"
+        ],
+        "test": "tests/security/core-checkout.test.ts"
+      },
+      {
+        "id": "CORE-15",
+        "description": "Flooding sensitive endpoints exhausts resources or brute-forces secrets.",
+        "stride": [
+          "D"
+        ],
+        "mitigatedBy": [
+          "rate-limit-sensitive",
+          "rate-limit-auth"
+        ],
+        "test": "tests/security/core-http.test.ts"
+      },
+      {
+        "id": "CORE-16",
+        "description": "PII, tokens or stack traces leak through logs or error responses.",
+        "stride": [
+          "I"
+        ],
+        "mitigatedBy": [
+          "pii-log-redaction",
+          "generic-prod-errors"
+        ],
+        "test": "tests/security/core-http.test.ts"
+      }
+    ],
+    "securityTests": [
+      "tests/security/core-*.test.ts"
+    ]
+  }
+}

@@ -1,0 +1,5 @@
+# Keep empty: no dependency may run build scripts (see SECURITY.md).
+onlyBuiltDependencies: []
+# Supply chain: never install a version published less than 24 hours ago (minutes). Most
+# malicious releases are found and pulled within hours; this also avoids half-propagated releases.
+minimumReleaseAge: 1440

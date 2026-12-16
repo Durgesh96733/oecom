@@ -1,0 +1,146 @@
+{
+  "schemaVersion": 1,
+  "id": "perishable-goods",
+  "version": "0.1.0",
+  "kind": "capability",
+  "status": "stable",
+  "description": "Perishable items: best-before dates (nothing sold within a day of them), a no-returns notice, and optional delivery windows with fixed capacity, taken atomically when an order is placed.",
+  "activatesWhen": {
+    "productTypes": [
+      "perishable"
+    ]
+  },
+  "requires": [
+    "physical-goods"
+  ],
+  "conflictsWith": [],
+  "questions": [
+    {
+      "id": "deliverySlots",
+      "prompt": "Let customers choose a delivery time slot?",
+      "type": "confirm",
+      "default": true
+    }
+  ],
+  "contributes": {
+    "features": [
+      "best-before-dates",
+      "delivery-slots",
+      "no-returns"
+    ],
+    "dataModels": {
+      "fragments": [
+        "schema/perishable-goods.prisma.fragment"
+      ],
+      "extends": [
+        {
+          "model": "Product",
+          "field": "bestBefore",
+          "definition": "DateTime?"
+        },
+        {
+          "model": "Product",
+          "field": "noReturns",
+          "definition": "Boolean @default(false)"
+        },
+        {
+          "model": "Order",
+          "field": "deliverySlotId",
+          "definition": "String?"
+        },
+        {
+          "model": "Order",
+          "field": "deliveryWindow",
+          "definition": "String?"
+        }
+      ]
+    },
+    "checkoutSteps": [
+      {
+        "id": "delivery-slot",
+        "order": 35,
+        "component": "src/components/checkout/DeliverySlot.tsx",
+        "serverHandler": "src/server/checkout/delivery-slot.ts",
+        "when": "needs-delivery-slot"
+      }
+    ],
+    "layouts": {
+      "productPage.freshness": "src/components/slots/Freshness.tsx",
+      "orderDetail.delivery": "src/components/slots/OrderDelivery.tsx",
+      "admin.deliverySlots": "src/components/slots/AdminDeliverySlots.tsx"
+    },
+    "routes": [
+      {
+        "path": "/api/admin/delivery-slots",
+        "kind": "api",
+        "access": "admin",
+        "methods": [
+          "POST"
+        ],
+        "rateLimit": "strict",
+        "resource": "delivery-slot"
+      }
+    ],
+    "env": [
+      {
+        "name": "STORE_TIME_ZONE",
+        "required": false,
+        "secret": false,
+        "validator": "time-zone"
+      }
+    ],
+    "seed": [
+      "prisma/seeds/perishable-goods.ts"
+    ],
+    "hooks": "src/modules/perishable-goods/hooks.ts"
+  },
+  "security": {
+    "threatModel": "docs/threats/perishable-goods.md",
+    "assets": [
+      "delivery slot capacity",
+      "expiry dates"
+    ],
+    "trustBoundaries": [
+      {
+        "from": "browser",
+        "to": "store server",
+        "data": "delivery slot choice"
+      }
+    ],
+    "requiredControls": [
+      "audit-log",
+      "inventory-row-lock",
+      "quantity-bounds",
+      "rate-limit-sensitive",
+      "server-side-pricing",
+      "zod-boundary-validation"
+    ],
+    "abuseCases": [
+      {
+        "id": "PER-01",
+        "description": "Buyer books a delivery slot that is already full or in the past.",
+        "stride": [
+          "T"
+        ],
+        "mitigatedBy": [
+          "zod-boundary-validation"
+        ],
+        "test": "tests/security/perishable-goods-slots.test.ts"
+      },
+      {
+        "id": "PER-02",
+        "description": "Automated requests hold every delivery slot without ordering.",
+        "stride": [
+          "D"
+        ],
+        "mitigatedBy": [
+          "rate-limit-sensitive"
+        ],
+        "test": "tests/security/perishable-goods-slot-hoarding.test.ts"
+      }
+    ],
+    "securityTests": [
+      "tests/security/perishable-goods-*.test.ts"
+    ]
+  }
+}

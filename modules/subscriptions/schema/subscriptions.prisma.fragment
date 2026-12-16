@@ -1,0 +1,39 @@
+// subscriptions (D15): plan products and a local mirror of provider subscriptions.
+
+model Plan {
+  id        String         @id @default(cuid())
+  productId String         @unique
+  product   Product        @relation(fields: [productId], references: [id], onDelete: Cascade)
+  // monthly | quarterly | yearly — the price is the product's own price.
+  interval  String
+  // Plans with the same group are shown as alternatives on each other's product page.
+  group     String         @default("")
+  active    Boolean        @default(true)
+  createdAt DateTime       @default(now())
+  subscriptions Subscription[]
+}
+
+model Subscription {
+  id                     String    @id @default(cuid())
+  userId                 String
+  user                   User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  planId                 String
+  plan                   Plan      @relation(fields: [planId], references: [id])
+  // The checkout order that started it; renewal orders carry Order.subscriptionId.
+  firstOrderId           String    @unique
+  provider               String
+  providerSubscriptionId String    @unique
+  providerCustomerId     String?
+  // incomplete | trialing | active | past_due | canceled — mirrored from the provider.
+  status                 String
+  cancelAtPeriodEnd      Boolean   @default(false)
+  currentPeriodEnd       DateTime?
+  // What every renewal must charge (the first order's total), checked on each renewal event.
+  amountMinor            Int
+  currency               String
+  // Provider time of the last applied event: older deliveries are ignored.
+  lastEventAt            DateTime
+  createdAt              DateTime  @default(now())
+  updatedAt              DateTime  @updatedAt
+  @@index([userId])
+}

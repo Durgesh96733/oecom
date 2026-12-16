@@ -1,0 +1,117 @@
+{
+  "$schema": "https://oecom.dev/schemas/store-config.schema.json",
+  "schemaVersion": 1,
+  "generator": {
+    "name": "create-oecom-store",
+    "version": "0.1.0"
+  },
+  "project": {
+    "name": "matrix-05",
+    "displayName": "Matrix 05",
+    "packageManager": "pnpm",
+    "currency": "INR",
+    "locale": "en-IN"
+  },
+  "answers": {
+    "productTypes": [
+      "physical"
+    ],
+    "businessModels": [
+      "b2b-wholesale"
+    ],
+    "customerType": "b2b",
+    "niche": {
+      "preset": "electronics"
+    },
+    "region": "in",
+    "followUps": {
+      "multiUserCompanies": true,
+      "moqDefault": 1,
+      "requireApproval": true,
+      "netTerms": "net-30",
+      "trackInventory": true,
+      "shipsInternationally": false,
+      "codEnabled": true,
+      "gstRegistered": true
+    }
+  },
+  "resolved": {
+    "modules": [
+      {
+        "id": "b2b-experience",
+        "version": "0.1.0"
+      },
+      {
+        "id": "b2b-wholesale",
+        "version": "0.1.0"
+      },
+      {
+        "id": "core",
+        "version": "0.1.0"
+      },
+      {
+        "id": "niche-electronics",
+        "version": "0.1.0"
+      },
+      {
+        "id": "physical-goods",
+        "version": "0.1.0"
+      },
+      {
+        "id": "region-in",
+        "version": "0.1.0"
+      }
+    ],
+    "securityProfile": {
+      "controls": [
+        "admin-mfa-required",
+        "admin-route-isolation",
+        "argon2id-passwords",
+        "audit-log",
+        "breached-password-check",
+        "central-policy-deny-default",
+        "cors-allowlist",
+        "csp-nonce",
+        "csrf-protection",
+        "data-export-delete",
+        "env-validation-at-boot",
+        "generic-prod-errors",
+        "idempotency-key-checkout",
+        "integer-money",
+        "inventory-row-lock",
+        "no-account-enumeration",
+        "no-raw-sql",
+        "no-secrets-in-client-bundle",
+        "nonroot-container",
+        "object-level-authz",
+        "order-state-machine",
+        "output-encoding",
+        "pci-saq-a-hosted-payment",
+        "pii-log-redaction",
+        "pii-minimization",
+        "pinned-dependencies",
+        "quantity-bounds",
+        "rate-limit-auth",
+        "rate-limit-sensitive",
+        "safe-redirects",
+        "security-headers",
+        "server-side-pricing",
+        "session-cookie-hardening",
+        "session-rotation",
+        "single-use-hashed-tokens",
+        "ssrf-guard",
+        "tenant-isolation-company",
+        "webhook-amount-match",
+        "webhook-idempotency",
+        "webhook-replay-window",
+        "webhook-signature-verify",
+        "zod-boundary-validation"
+      ]
+    },
+    "warnings": []
+  },
+  "template": {
+    "source": "builtin",
+    "id": "forge"
+  }
+}

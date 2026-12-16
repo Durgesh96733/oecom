@@ -1,0 +1,50 @@
+{
+  "schemaVersion": 1,
+  "id": "forge",
+  "name": "Forge",
+  "version": "1.0.0",
+  "description": "Dense, technical look for electronics and B2B wholesale: spec tables, list catalog, sharp corners.",
+  "author": "oecom",
+  "license": "MIT",
+  "supports": {
+    "productTypes": [
+      "physical",
+      "digital"
+    ],
+    "businessModels": [
+      "one-time",
+      "b2b-wholesale",
+      "dropshipping"
+    ],
+    "customerTypes": [
+      "b2b",
+      "both"
+    ],
+    "niches": [
+      "electronics",
+      "generic"
+    ]
+  },
+  "tokens": {
+    "color.primary": "#0b5cad",
+    "color.text": "#0f172a",
+    "color.mutedText": "#475569",
+    "color.background": "#f8fafc",
+    "color.surface": "#ffffff",
+    "color.border": "#cbd5e1",
+    "radius.md": "4px",
+    "font.body": "ui-sans-serif, system-ui, sans-serif",
+    "font.heading": "ui-sans-serif, system-ui, sans-serif"
+  },
+  "layoutVariants": {
+    "home": "catalog-first",
+    "catalog": "list",
+    "productPage": "spec-table",
+    "cart": "drawer",
+    "account": "tabs"
+  },
+  "stylesheets": [
+    "styles.css"
+  ],
+  "preview": "preview.png"
+}

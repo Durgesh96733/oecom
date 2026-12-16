@@ -1,0 +1,263 @@
+{
+  "schemaVersion": 1,
+  "id": "b2b-experience",
+  "version": "0.1.0",
+  "kind": "experience",
+  "status": "stable",
+  "description": "Company accounts for business buyers: store-approved companies, member roles (admin, approver, buyer), e-mail invitations, PO numbers at checkout, company order history, printable invoices and reorder.",
+  "activatesWhen": {
+    "customerType": [
+      "b2b",
+      "both"
+    ]
+  },
+  "requires": [],
+  "conflictsWith": [],
+  "questions": [
+    {
+      "id": "multiUserCompanies",
+      "prompt": "Allow several users per company account?",
+      "type": "confirm",
+      "default": true
+    }
+  ],
+  "contributes": {
+    "features": [
+      "company-accounts",
+      "company-roles",
+      "invitations",
+      "po-numbers",
+      "company-invoices",
+      "reorder"
+    ],
+    "dataModels": {
+      "fragments": [
+        "schema/b2b-experience.prisma.fragment"
+      ],
+      "extends": [
+        {
+          "model": "User",
+          "field": "companyMember",
+          "definition": "CompanyMember?"
+        },
+        {
+          "model": "Order",
+          "field": "companyId",
+          "definition": "String?"
+        },
+        {
+          "model": "Order",
+          "field": "poNumber",
+          "definition": "String?"
+        }
+      ]
+    },
+    "checkoutSteps": [
+      {
+        "id": "company-po",
+        "order": 25,
+        "component": "src/components/checkout/CompanyPo.tsx",
+        "serverHandler": "src/server/checkout/company-po.ts",
+        "when": "buyer-is-company"
+      }
+    ],
+    "layouts": {
+      "account.company": "src/components/slots/AccountCompany.tsx",
+      "account.invoices": "src/components/slots/CompanyOrders.tsx",
+      "admin.companies": "src/components/slots/AdminCompanies.tsx"
+    },
+    "routes": [
+      {
+        "path": "/api/company",
+        "kind": "api",
+        "access": "customer",
+        "methods": [
+          "POST",
+          "PATCH"
+        ],
+        "rateLimit": "strict",
+        "resource": "company"
+      },
+      {
+        "path": "/api/company/invites",
+        "kind": "api",
+        "access": "company-admin",
+        "methods": [
+          "POST"
+        ],
+        "rateLimit": "strict",
+        "resource": "company"
+      },
+      {
+        "path": "/api/company/invites/accept",
+        "kind": "api",
+        "access": "customer",
+        "methods": [
+          "POST"
+        ],
+        "rateLimit": "strict",
+        "resource": "company"
+      },
+      {
+        "path": "/api/company/members/[id]",
+        "kind": "api",
+        "access": "company-admin",
+        "methods": [
+          "PATCH",
+          "DELETE"
+        ],
+        "rateLimit": "strict",
+        "resource": "company-member"
+      },
+      {
+        "path": "/api/admin/companies/[id]/approve",
+        "kind": "api",
+        "access": "admin",
+        "methods": [
+          "POST"
+        ],
+        "rateLimit": "strict",
+        "resource": "company"
+      },
+      {
+        "path": "/account/invoices/[id]",
+        "kind": "page",
+        "access": "company-member",
+        "methods": [
+          "GET"
+        ],
+        "resource": "invoice"
+      },
+      {
+        "path": "/account/join",
+        "kind": "page",
+        "access": "customer",
+        "methods": [
+          "GET"
+        ]
+      }
+    ],
+    "env": [],
+    "seed": [
+      "prisma/seeds/b2b-experience.ts"
+    ],
+    "hooks": "src/modules/b2b-experience/hooks.ts"
+  },
+  "security": {
+    "threatModel": "docs/threats/b2b-experience.md",
+    "assets": [
+      "company membership and roles",
+      "company order history and invoices",
+      "invitation tokens",
+      "the approved-company flag"
+    ],
+    "trustBoundaries": [
+      {
+        "from": "verified customer",
+        "to": "company creation",
+        "data": "company name, tax id"
+      },
+      {
+        "from": "store admin",
+        "to": "company approval",
+        "data": "company id"
+      },
+      {
+        "from": "company admin",
+        "to": "invites, roles, settings",
+        "data": "e-mail, role, approval limit"
+      },
+      {
+        "from": "invitee",
+        "to": "invite acceptance",
+        "data": "invitation token"
+      },
+      {
+        "from": "company member",
+        "to": "invoice page",
+        "data": "order id"
+      }
+    ],
+    "requiredControls": [
+      "admin-mfa-required",
+      "admin-route-isolation",
+      "audit-log",
+      "data-export-delete",
+      "object-level-authz",
+      "output-encoding",
+      "rate-limit-sensitive",
+      "session-rotation",
+      "single-use-hashed-tokens",
+      "tenant-isolation-company",
+      "zod-boundary-validation"
+    ],
+    "abuseCases": [
+      {
+        "id": "B2BX-01",
+        "description": "Member of company A opens company B's invoice or order history.",
+        "stride": [
+          "I"
+        ],
+        "mitigatedBy": [
+          "tenant-isolation-company",
+          "object-level-authz"
+        ],
+        "test": "tests/security/b2b-experience-invoice-idor.test.ts"
+      },
+      {
+        "id": "B2BX-02",
+        "description": "Regular member promotes themselves, changes their own role, or removes the last admin.",
+        "stride": [
+          "E"
+        ],
+        "mitigatedBy": [
+          "object-level-authz",
+          "audit-log"
+        ],
+        "test": "tests/security/b2b-experience-role-escalation.test.ts"
+      },
+      {
+        "id": "B2BX-03",
+        "description": "Removed member keeps access through an old session.",
+        "stride": [
+          "S"
+        ],
+        "mitigatedBy": [
+          "session-rotation",
+          "tenant-isolation-company"
+        ],
+        "test": "tests/security/b2b-experience-stale-session.test.ts"
+      },
+      {
+        "id": "B2BX-04",
+        "description": "A forwarded or stolen invitation link is used by someone else, reused, or used after expiry.",
+        "stride": [
+          "S",
+          "E"
+        ],
+        "mitigatedBy": [
+          "single-use-hashed-tokens",
+          "rate-limit-sensitive"
+        ],
+        "test": "tests/security/b2b-experience-invites.test.ts"
+      },
+      {
+        "id": "B2BX-05",
+        "description": "A self-registered company gets business treatment without store approval, or a customer sets company fields by mass assignment.",
+        "stride": [
+          "S",
+          "T"
+        ],
+        "mitigatedBy": [
+          "admin-route-isolation",
+          "admin-mfa-required",
+          "zod-boundary-validation"
+        ],
+        "test": "tests/security/b2b-experience-company.test.ts"
+      }
+    ],
+    "securityTests": [
+      "tests/security/b2b-experience-*.test.ts"
+    ]
+  }
+}

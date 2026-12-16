@@ -1,0 +1,261 @@
+{
+  "schemaVersion": 1,
+  "id": "digital-goods",
+  "version": "0.1.0",
+  "kind": "capability",
+  "status": "stable",
+  "description": "Downloadable products: private file storage, signed user-bound expiring links, download limits, optional license keys and a customer library.",
+  "activatesWhen": {
+    "productTypes": [
+      "digital"
+    ]
+  },
+  "requires": [],
+  "conflictsWith": [],
+  "questions": [
+    {
+      "id": "downloadLimit",
+      "prompt": "How many times can a buyer download each file?",
+      "type": "integer",
+      "default": 5,
+      "integer": {
+        "min": 1,
+        "max": 50
+      }
+    },
+    {
+      "id": "licenseKeys",
+      "prompt": "Issue license keys with purchases?",
+      "type": "confirm",
+      "default": false
+    }
+  ],
+  "contributes": {
+    "features": [
+      "instant-delivery",
+      "download-library",
+      "download-limits",
+      "license-keys",
+      "file-upload"
+    ],
+    "dataModels": {
+      "fragments": [
+        "schema/digital-goods.prisma.fragment"
+      ],
+      "extends": [
+        {
+          "model": "Product",
+          "field": "digitalAsset",
+          "definition": "DigitalAsset?"
+        },
+        {
+          "model": "User",
+          "field": "downloadGrants",
+          "definition": "DownloadGrant[]"
+        },
+        {
+          "model": "Order",
+          "field": "downloadGrants",
+          "definition": "DownloadGrant[]"
+        }
+      ]
+    },
+    "checkoutSteps": [],
+    "layouts": {
+      "productPage.deliveryInfo": "src/components/slots/DigitalDeliveryInfo.tsx",
+      "account.library": "src/components/slots/Library.tsx",
+      "admin.digitalFiles": "src/components/slots/AdminDigitalFiles.tsx"
+    },
+    "routes": [
+      {
+        "path": "/api/downloads/[token]",
+        "kind": "api",
+        "access": "customer",
+        "methods": [
+          "GET"
+        ],
+        "rateLimit": "standard",
+        "resource": "download"
+      },
+      {
+        "path": "/api/licenses/validate",
+        "kind": "api",
+        "access": "public",
+        "methods": [
+          "POST"
+        ],
+        "rateLimit": "strict"
+      },
+      {
+        "path": "/api/admin/products/[id]/files",
+        "kind": "api",
+        "access": "admin",
+        "methods": [
+          "POST"
+        ],
+        "rateLimit": "strict",
+        "resource": "product"
+      }
+    ],
+    "env": [
+      {
+        "name": "DOWNLOAD_SIGNING_SECRET",
+        "required": true,
+        "secret": true,
+        "validator": "secret-32"
+      },
+      {
+        "name": "STORAGE_DIR",
+        "required": false,
+        "secret": false,
+        "validator": "nonempty"
+      }
+    ],
+    "seed": [
+      "prisma/seeds/digital-goods.ts"
+    ],
+    "hooks": "src/modules/digital-goods/hooks.ts"
+  },
+  "security": {
+    "threatModel": "docs/threats/digital-goods.md",
+    "assets": [
+      "downloadable files",
+      "download grants and counters",
+      "license keys",
+      "download signing secret",
+      "admin upload capability"
+    ],
+    "trustBoundaries": [
+      {
+        "from": "customer browser",
+        "to": "download route",
+        "data": "signed token"
+      },
+      {
+        "from": "admin browser",
+        "to": "upload route",
+        "data": "multipart file"
+      },
+      {
+        "from": "anyone",
+        "to": "license validation",
+        "data": "license key"
+      },
+      {
+        "from": "payment transaction",
+        "to": "grant creation",
+        "data": "paid order lines"
+      }
+    ],
+    "requiredControls": [
+      "admin-mfa-required",
+      "admin-route-isolation",
+      "audit-log",
+      "central-policy-deny-default",
+      "csprng-license-keys",
+      "download-limits",
+      "field-encryption-at-rest",
+      "object-level-authz",
+      "quantity-bounds",
+      "rate-limit-sensitive",
+      "signed-expiring-downloads",
+      "upload-hardening",
+      "zod-boundary-validation"
+    ],
+    "abuseCases": [
+      {
+        "id": "DIG-01",
+        "description": "A download link is forged, modified, used after expiry, or used by another signed-in customer.",
+        "stride": [
+          "S",
+          "I"
+        ],
+        "mitigatedBy": [
+          "signed-expiring-downloads"
+        ],
+        "test": "tests/security/digital-goods-downloads.test.ts"
+      },
+      {
+        "id": "DIG-02",
+        "description": "Parallel requests exceed the download limit, or downloads continue after a refund.",
+        "stride": [
+          "T",
+          "I"
+        ],
+        "mitigatedBy": [
+          "download-limits",
+          "object-level-authz"
+        ],
+        "test": "tests/security/digital-goods-downloads.test.ts"
+      },
+      {
+        "id": "DIG-03",
+        "description": "A file is downloaded without paying, or a replayed webhook creates extra grants or keys.",
+        "stride": [
+          "I",
+          "E"
+        ],
+        "mitigatedBy": [
+          "central-policy-deny-default",
+          "object-level-authz"
+        ],
+        "test": "tests/security/digital-goods-delivery.test.ts"
+      },
+      {
+        "id": "DIG-04",
+        "description": "An executable/HTML file is uploaded disguised as a PDF, or an upload is oversized or path-traversing.",
+        "stride": [
+          "T",
+          "E",
+          "D"
+        ],
+        "mitigatedBy": [
+          "upload-hardening"
+        ],
+        "test": "tests/security/digital-goods-uploads.test.ts"
+      },
+      {
+        "id": "DIG-05",
+        "description": "A customer or admin without 2FA uploads or replaces product files.",
+        "stride": [
+          "E"
+        ],
+        "mitigatedBy": [
+          "admin-route-isolation",
+          "admin-mfa-required",
+          "audit-log"
+        ],
+        "test": "tests/security/digital-goods-uploads.test.ts"
+      },
+      {
+        "id": "DIG-06",
+        "description": "License keys are guessed through the validation endpoint or read from a database dump.",
+        "stride": [
+          "S",
+          "I"
+        ],
+        "mitigatedBy": [
+          "csprng-license-keys",
+          "rate-limit-sensitive",
+          "field-encryption-at-rest"
+        ],
+        "test": "tests/security/digital-goods-licenses.test.ts"
+      },
+      {
+        "id": "DIG-07",
+        "description": "Several copies of a single-licence product are bought, or a product without a file is sold.",
+        "stride": [
+          "T"
+        ],
+        "mitigatedBy": [
+          "quantity-bounds",
+          "zod-boundary-validation"
+        ],
+        "test": "tests/security/digital-goods-delivery.test.ts"
+      }
+    ],
+    "securityTests": [
+      "tests/security/digital-goods-*.test.ts"
+    ]
+  }
+}

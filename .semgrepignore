@@ -1,0 +1,8 @@
+node_modules/
+dist/
+coverage/
+packages/*/test/
+security/semgrep/oecom.rules-test.ts
+scripts/test-semgrep-rules.mjs
+modules/*/tests/
+modules/*/files/tests/

@@ -1,0 +1,30 @@
+{
+  "name": "oecom-monorepo",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@10.28.0",
+  "engines": { "node": ">=22.12.0" },
+  "scripts": {
+    "sync-schemas": "node scripts/sync-schemas.mjs",
+    "build": "node scripts/sync-schemas.mjs && pnpm -r run build",
+    "typecheck": "node scripts/sync-schemas.mjs && pnpm -r run typecheck",
+    "lint": "eslint .",
+    "test": "node scripts/sync-schemas.mjs && vitest run",
+    "validate:modules": "node scripts/sync-schemas.mjs && tsx scripts/validate-modules.ts",
+    "check:suppressions": "node scripts/check-suppressions.mjs",
+    "ci": "pnpm run lint && pnpm run typecheck && pnpm run test && pnpm run validate:modules && pnpm run check:suppressions"
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "@types/node": "22.20.7",
+    "eslint": "10.16.0",
+    "eslint-plugin-no-unsanitized": "4.1.5",
+    "eslint-plugin-security": "4.2.1",
+    "fast-check": "4.11.0",
+    "safe-regex2": "5.1.2",
+    "tsx": "4.23.15",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.74.0",
+    "vitest": "5.1.2"
+  }
+}

@@ -1,0 +1,2 @@
+/* First-party template stylesheet. It follows the same rules as custom templates: no imports, no remote URLs. */
+button { font-weight: 600; }

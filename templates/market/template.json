@@ -1,0 +1,54 @@
+{
+  "schemaVersion": 1,
+  "id": "market",
+  "name": "Market",
+  "version": "1.0.0",
+  "description": "Bright, friendly look for groceries, pet care, courses and subscriptions: rounded cards, big buttons.",
+  "author": "oecom",
+  "license": "MIT",
+  "supports": {
+    "productTypes": [
+      "physical",
+      "perishable",
+      "digital",
+      "services"
+    ],
+    "businessModels": [
+      "one-time",
+      "subscription",
+      "marketplace"
+    ],
+    "customerTypes": [
+      "b2c",
+      "both"
+    ],
+    "niches": [
+      "grocery",
+      "pet-care",
+      "courses",
+      "generic"
+    ]
+  },
+  "tokens": {
+    "color.primary": "#0f7a4a",
+    "color.text": "#1b1b1b",
+    "color.mutedText": "#5c5c5c",
+    "color.background": "#fffdf7",
+    "color.surface": "#ffffff",
+    "color.border": "#e8e2d3",
+    "radius.md": "16px",
+    "font.body": "ui-rounded, system-ui, sans-serif",
+    "font.heading": "ui-rounded, system-ui, sans-serif"
+  },
+  "layoutVariants": {
+    "home": "hero-grid",
+    "catalog": "masonry",
+    "productPage": "gallery-top",
+    "cart": "page",
+    "account": "tabs"
+  },
+  "stylesheets": [
+    "styles.css"
+  ],
+  "preview": "preview.png"
+}

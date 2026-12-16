@@ -1,0 +1,99 @@
+{
+  "schemaVersion": 1,
+  "id": "print-on-demand",
+  "version": "0.1.0",
+  "kind": "capability",
+  "status": "stub",
+  "description": "Design options on products mapped to a print provider. Stub in v0.1.",
+  "activatesWhen": {
+    "businessModels": [
+      "print-on-demand"
+    ]
+  },
+  "requires": [
+    "physical-goods"
+  ],
+  "conflictsWith": [],
+  "contributes": {
+    "features": [
+      "design-options",
+      "provider-mapping"
+    ],
+    "dataModels": {
+      "fragments": [
+        "schema/print-on-demand.prisma.fragment"
+      ],
+      "extends": []
+    },
+    "checkoutSteps": [],
+    "layouts": {
+      "productPage.designOptions": "components/product/DesignOptions.tsx",
+      "admin.podProviders": "components/admin/PodProviders.tsx"
+    },
+    "routes": [],
+    "env": [
+      {
+        "name": "POD_API_KEY",
+        "required": false,
+        "secret": true,
+        "validator": "nonempty"
+      }
+    ],
+    "seed": [
+      "prisma/seeds/print-on-demand.ts"
+    ]
+  },
+  "security": {
+    "threatModel": "docs/threats/print-on-demand.md",
+    "assets": [
+      "customer artwork uploads",
+      "provider credentials"
+    ],
+    "trustBoundaries": [
+      {
+        "from": "browser",
+        "to": "store server",
+        "data": "design choices and uploaded artwork"
+      },
+      {
+        "from": "store server",
+        "to": "print provider API",
+        "data": "orders"
+      }
+    ],
+    "requiredControls": [
+      "server-side-pricing",
+      "ssrf-guard",
+      "upload-hardening",
+      "zod-boundary-validation"
+    ],
+    "abuseCases": [
+      {
+        "id": "POD-01",
+        "description": "Customer artwork upload is a polyglot or oversized file.",
+        "stride": [
+          "E",
+          "D"
+        ],
+        "mitigatedBy": [
+          "upload-hardening"
+        ],
+        "test": "tests/security/print-on-demand-upload.test.ts"
+      },
+      {
+        "id": "POD-02",
+        "description": "Design option ids from the client change the price.",
+        "stride": [
+          "T"
+        ],
+        "mitigatedBy": [
+          "server-side-pricing"
+        ],
+        "test": "tests/security/print-on-demand-pricing.test.ts"
+      }
+    ],
+    "securityTests": [
+      "tests/security/print-on-demand-*.test.ts"
+    ]
+  }
+}

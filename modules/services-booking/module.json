@@ -1,0 +1,171 @@
+{
+  "schemaVersion": 1,
+  "id": "services-booking",
+  "version": "0.1.0",
+  "kind": "capability",
+  "status": "stable",
+  "description": "Bookable services: time slots with a fixed number of places per service, booked atomically at checkout, held until paid; customers reschedule or cancel their own bookings up to 24 hours ahead.",
+  "activatesWhen": {
+    "productTypes": [
+      "services"
+    ]
+  },
+  "requires": [],
+  "conflictsWith": [],
+  "questions": [
+    {
+      "id": "slotMinutes",
+      "prompt": "Default booking length?",
+      "type": "select",
+      "default": "30",
+      "options": [
+        {
+          "value": "15",
+          "label": "15 minutes"
+        },
+        {
+          "value": "30",
+          "label": "30 minutes"
+        },
+        {
+          "value": "60",
+          "label": "60 minutes"
+        }
+      ]
+    },
+    {
+      "id": "bufferMinutes",
+      "prompt": "Buffer between bookings (minutes)?",
+      "type": "integer",
+      "default": 0,
+      "integer": {
+        "min": 0,
+        "max": 120
+      }
+    }
+  ],
+  "contributes": {
+    "features": [
+      "slots",
+      "booking-confirmation",
+      "reschedule",
+      "cancel"
+    ],
+    "dataModels": {
+      "fragments": [
+        "schema/services-booking.prisma.fragment"
+      ],
+      "extends": []
+    },
+    "checkoutSteps": [
+      {
+        "id": "booking-slot",
+        "order": 20,
+        "component": "src/components/checkout/BookingSlot.tsx",
+        "serverHandler": "src/server/checkout/booking-slot.ts",
+        "when": "cart-has-service"
+      }
+    ],
+    "layouts": {
+      "productPage.slotPicker": "src/components/slots/SlotPicker.tsx",
+      "account.bookings": "src/components/slots/AccountBookings.tsx",
+      "orderDetail.booking": "src/components/slots/OrderBooking.tsx",
+      "admin.bookingSlots": "src/components/slots/AdminBookingSlots.tsx"
+    },
+    "routes": [
+      {
+        "path": "/api/bookings/[id]",
+        "kind": "api",
+        "access": "customer",
+        "methods": [
+          "GET",
+          "PATCH",
+          "DELETE"
+        ],
+        "rateLimit": "strict",
+        "resource": "booking"
+      },
+      {
+        "path": "/api/admin/booking-slots",
+        "kind": "api",
+        "access": "admin",
+        "methods": [
+          "POST"
+        ],
+        "rateLimit": "strict",
+        "resource": "booking-slot"
+      }
+    ],
+    "env": [
+      {
+        "name": "STORE_TIME_ZONE",
+        "required": false,
+        "secret": false,
+        "validator": "time-zone"
+      }
+    ],
+    "seed": [
+      "prisma/seeds/services-booking.ts"
+    ],
+    "hooks": "src/modules/services-booking/hooks.ts"
+  },
+  "security": {
+    "threatModel": "docs/threats/services-booking.md",
+    "assets": [
+      "slot availability",
+      "customer bookings"
+    ],
+    "trustBoundaries": [
+      {
+        "from": "browser",
+        "to": "store server",
+        "data": "slot selection, reschedule, cancel"
+      }
+    ],
+    "requiredControls": [
+      "audit-log",
+      "inventory-row-lock",
+      "object-level-authz",
+      "rate-limit-sensitive",
+      "zod-boundary-validation"
+    ],
+    "abuseCases": [
+      {
+        "id": "SVC-01",
+        "description": "Two customers book the same slot concurrently.",
+        "stride": [
+          "T"
+        ],
+        "mitigatedBy": [
+          "inventory-row-lock"
+        ],
+        "test": "tests/security/services-booking-double-book.test.ts"
+      },
+      {
+        "id": "SVC-02",
+        "description": "Customer cancels or reschedules another customer's booking.",
+        "stride": [
+          "E"
+        ],
+        "mitigatedBy": [
+          "object-level-authz"
+        ],
+        "test": "tests/security/services-booking-idor.test.ts"
+      },
+      {
+        "id": "SVC-03",
+        "description": "Bots hold all slots without paying.",
+        "stride": [
+          "D"
+        ],
+        "mitigatedBy": [
+          "rate-limit-sensitive"
+        ],
+        "test": "tests/security/services-booking-hoarding.test.ts"
+      }
+    ],
+    "securityTests": [
+      "tests/security/services-booking-*.test.ts"
+    ]
+  }
+}

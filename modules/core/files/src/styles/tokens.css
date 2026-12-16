@@ -1,0 +1,12 @@
+/* Default design tokens. The template (src/styles/template.css) and store.config.json overrides replace these. */
+:root {
+  --color-primary: #1f3a5f;
+  --color-text: #15171a;
+  --color-muted-text: #5b6168;
+  --color-background: #fbfaf8;
+  --color-surface: #ffffff;
+  --color-border: #e4e1dc;
+  --radius-md: 10px;
+  --font-body: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-heading: ui-serif, Georgia, Cambria, "Times New Roman", serif;
+}

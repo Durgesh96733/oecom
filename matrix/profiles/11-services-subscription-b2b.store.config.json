@@ -1,0 +1,113 @@
+{
+  "$schema": "https://oecom.dev/schemas/store-config.schema.json",
+  "schemaVersion": 1,
+  "generator": {
+    "name": "create-oecom-store",
+    "version": "0.1.0"
+  },
+  "project": {
+    "name": "matrix-11",
+    "displayName": "Matrix 11",
+    "packageManager": "pnpm",
+    "currency": "USD",
+    "locale": "en-US"
+  },
+  "answers": {
+    "productTypes": [
+      "services"
+    ],
+    "businessModels": [
+      "subscription"
+    ],
+    "customerType": "b2b",
+    "niche": {
+      "preset": "generic"
+    },
+    "region": "none",
+    "followUps": {
+      "multiUserCompanies": true,
+      "slotMinutes": "30",
+      "bufferMinutes": 0,
+      "billingIntervals": [
+        "monthly"
+      ],
+      "trialDays": 0
+    }
+  },
+  "resolved": {
+    "modules": [
+      {
+        "id": "b2b-experience",
+        "version": "0.1.0"
+      },
+      {
+        "id": "core",
+        "version": "0.1.0"
+      },
+      {
+        "id": "niche-generic",
+        "version": "0.1.0"
+      },
+      {
+        "id": "services-booking",
+        "version": "0.1.0"
+      },
+      {
+        "id": "subscriptions",
+        "version": "0.1.0"
+      }
+    ],
+    "securityProfile": {
+      "controls": [
+        "admin-mfa-required",
+        "admin-route-isolation",
+        "argon2id-passwords",
+        "audit-log",
+        "breached-password-check",
+        "central-policy-deny-default",
+        "cors-allowlist",
+        "csp-nonce",
+        "csrf-protection",
+        "data-export-delete",
+        "env-validation-at-boot",
+        "generic-prod-errors",
+        "idempotency-key-checkout",
+        "integer-money",
+        "inventory-row-lock",
+        "no-account-enumeration",
+        "no-raw-sql",
+        "no-secrets-in-client-bundle",
+        "nonroot-container",
+        "object-level-authz",
+        "order-state-machine",
+        "output-encoding",
+        "pci-saq-a-hosted-payment",
+        "pii-log-redaction",
+        "pii-minimization",
+        "pinned-dependencies",
+        "quantity-bounds",
+        "rate-limit-auth",
+        "rate-limit-sensitive",
+        "safe-redirects",
+        "security-headers",
+        "server-side-pricing",
+        "session-cookie-hardening",
+        "session-rotation",
+        "single-use-hashed-tokens",
+        "tenant-isolation-company",
+        "webhook-amount-match",
+        "webhook-idempotency",
+        "webhook-replay-window",
+        "webhook-signature-verify",
+        "zod-boundary-validation"
+      ]
+    },
+    "warnings": [
+      "W-SUBSCRIPTION-SERVICES-NO-CREDITS"
+    ]
+  },
+  "template": {
+    "source": "builtin",
+    "id": "market"
+  }
+}

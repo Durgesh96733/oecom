@@ -1,0 +1,133 @@
+{
+  "$schema": "https://oecom.dev/schemas/store-config.schema.json",
+  "schemaVersion": 1,
+  "generator": {
+    "name": "create-oecom-store",
+    "version": "0.1.0"
+  },
+  "project": {
+    "name": "matrix-10",
+    "displayName": "Matrix 10",
+    "packageManager": "pnpm",
+    "currency": "INR",
+    "locale": "en-IN"
+  },
+  "answers": {
+    "productTypes": [
+      "digital"
+    ],
+    "businessModels": [
+      "subscription"
+    ],
+    "customerType": "both",
+    "niche": {
+      "preset": "courses"
+    },
+    "region": "in",
+    "followUps": {
+      "multiUserCompanies": true,
+      "guestCheckout": true,
+      "reviewModeration": "pre",
+      "downloadLimit": 5,
+      "licenseKeys": false,
+      "gstRegistered": true,
+      "billingIntervals": [
+        "monthly"
+      ],
+      "trialDays": 0
+    }
+  },
+  "resolved": {
+    "modules": [
+      {
+        "id": "b2b-experience",
+        "version": "0.1.0"
+      },
+      {
+        "id": "b2c-experience",
+        "version": "0.1.0"
+      },
+      {
+        "id": "core",
+        "version": "0.1.0"
+      },
+      {
+        "id": "digital-goods",
+        "version": "0.1.0"
+      },
+      {
+        "id": "niche-courses",
+        "version": "0.1.0"
+      },
+      {
+        "id": "region-in",
+        "version": "0.1.0"
+      },
+      {
+        "id": "subscriptions",
+        "version": "0.1.0"
+      }
+    ],
+    "securityProfile": {
+      "controls": [
+        "admin-mfa-required",
+        "admin-route-isolation",
+        "argon2id-passwords",
+        "audit-log",
+        "breached-password-check",
+        "central-policy-deny-default",
+        "cors-allowlist",
+        "coupon-atomic-redeem",
+        "csp-nonce",
+        "csprng-license-keys",
+        "csrf-protection",
+        "data-export-delete",
+        "download-limits",
+        "env-validation-at-boot",
+        "field-encryption-at-rest",
+        "generic-prod-errors",
+        "idempotency-key-checkout",
+        "integer-money",
+        "inventory-row-lock",
+        "no-account-enumeration",
+        "no-raw-sql",
+        "no-secrets-in-client-bundle",
+        "nonroot-container",
+        "object-level-authz",
+        "order-state-machine",
+        "output-encoding",
+        "pci-saq-a-hosted-payment",
+        "pii-log-redaction",
+        "pii-minimization",
+        "pinned-dependencies",
+        "quantity-bounds",
+        "rate-limit-auth",
+        "rate-limit-sensitive",
+        "safe-redirects",
+        "security-headers",
+        "server-side-pricing",
+        "session-cookie-hardening",
+        "session-rotation",
+        "signed-expiring-downloads",
+        "single-use-hashed-tokens",
+        "ssrf-guard",
+        "tenant-isolation-company",
+        "upload-hardening",
+        "webhook-amount-match",
+        "webhook-idempotency",
+        "webhook-replay-window",
+        "webhook-signature-verify",
+        "zod-boundary-validation"
+      ]
+    },
+    "warnings": [
+      "W-COD-PHYSICAL-ONLY",
+      "W-GUEST-CHECKOUT-DISABLED-DIGITAL",
+      "W-GUEST-CHECKOUT-DISABLED-SUBSCRIPTION"
+    ]
+  },
+  "template": {
+    "source": "builtin",
+    "id": "market"
+  }
+}

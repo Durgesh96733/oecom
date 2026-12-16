@@ -1,0 +1,43 @@
+// b2b-experience: companies (a tenant boundary), members, invitations.
+
+model Company {
+  id                 String          @id @default(cuid())
+  name               String
+  taxId              String?
+  // pending (just created) | approved (by the store admin) | suspended
+  status             String          @default("pending")
+  // Orders by members with the "buyer" role above this total need approval (b2b-wholesale).
+  approvalLimitMinor Int             @default(0)
+  createdAt          DateTime        @default(now())
+  members            CompanyMember[]
+  invites            CompanyInvite[]
+}
+
+model CompanyMember {
+  id        String   @id @default(cuid())
+  companyId String
+  company   Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  // One company per user.
+  userId    String   @unique
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  // admin | approver | buyer
+  role      String
+  createdAt DateTime @default(now())
+  @@index([companyId])
+}
+
+model CompanyInvite {
+  id          String    @id @default(cuid())
+  companyId   String
+  company     Company   @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  // Lower-cased; the accepting account must have this verified e-mail.
+  email       String
+  role        String
+  // SHA-256 of the 256-bit token; the token itself is only in the e-mail.
+  tokenHash   String    @unique
+  expiresAt   DateTime
+  acceptedAt  DateTime?
+  createdById String
+  createdAt   DateTime  @default(now())
+  @@index([companyId])
+}

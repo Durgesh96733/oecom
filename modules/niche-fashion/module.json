@@ -1,0 +1,146 @@
+{
+  "schemaVersion": 1,
+  "id": "niche-fashion",
+  "version": "0.1.0",
+  "kind": "niche-pack",
+  "status": "stable",
+  "description": "Fashion niche pack: product attributes shown on product pages and, where marked, used as catalog filters; sample data.",
+  "activatesWhen": {
+    "niche": [
+      "fashion"
+    ]
+  },
+  "requires": [],
+  "conflictsWith": [],
+  "questions": [],
+  "contributes": {
+    "features": [
+      "product-attributes",
+      "catalog-filters"
+    ],
+    "dataModels": {
+      "fragments": [],
+      "extends": []
+    },
+    "checkoutSteps": [],
+    "layouts": {},
+    "routes": [],
+    "env": [],
+    "seed": [
+      "prisma/seeds/niche-fashion.ts"
+    ],
+    "attributes": [
+      {
+        "key": "size",
+        "label": "Size",
+        "type": "enum",
+        "values": [
+          "XS",
+          "S",
+          "M",
+          "L",
+          "XL",
+          "XXL"
+        ],
+        "filterable": true
+      },
+      {
+        "key": "color",
+        "label": "Color",
+        "type": "enum",
+        "values": [
+          "Black",
+          "White",
+          "Navy",
+          "Grey",
+          "Beige",
+          "Green",
+          "Red"
+        ],
+        "filterable": true
+      },
+      {
+        "key": "fit",
+        "label": "Fit",
+        "type": "enum",
+        "values": [
+          "Slim",
+          "Regular",
+          "Relaxed"
+        ],
+        "filterable": true
+      },
+      {
+        "key": "gender",
+        "label": "For",
+        "type": "enum",
+        "values": [
+          "Women",
+          "Men",
+          "Unisex"
+        ],
+        "filterable": true
+      },
+      {
+        "key": "material",
+        "label": "Material",
+        "type": "text",
+        "filterable": false
+      }
+    ]
+  },
+  "security": {
+    "threatModel": "docs/threats/niche-fashion.md",
+    "assets": [
+      "product attribute data",
+      "catalog filter queries"
+    ],
+    "trustBoundaries": [
+      {
+        "from": "shopper browser",
+        "to": "catalog page",
+        "data": "filter query parameters"
+      },
+      {
+        "from": "store admin / seed",
+        "to": "product pages",
+        "data": "attribute values"
+      }
+    ],
+    "requiredControls": [
+      "output-encoding",
+      "zod-boundary-validation",
+      "no-raw-sql"
+    ],
+    "abuseCases": [
+      {
+        "id": "NCH-01",
+        "description": "Attribute values stored in the database render as script or markup on the storefront.",
+        "stride": [
+          "T"
+        ],
+        "mitigatedBy": [
+          "output-encoding"
+        ],
+        "test": "tests/security/niche-fashion-attributes.test.ts"
+      },
+      {
+        "id": "NCH-02",
+        "description": "Crafted catalog filter parameters inject query conditions, reach undeclared attributes or overload the catalog query.",
+        "stride": [
+          "T",
+          "D",
+          "I"
+        ],
+        "mitigatedBy": [
+          "zod-boundary-validation",
+          "no-raw-sql"
+        ],
+        "test": "tests/security/niche-fashion-attributes.test.ts"
+      }
+    ],
+    "securityTests": [
+      "tests/security/niche-fashion-*.test.ts"
+    ]
+  }
+}

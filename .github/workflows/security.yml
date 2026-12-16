@@ -1,0 +1,301 @@
+# Part C security gates. Any HIGH/CRITICAL finding fails the build. Suppressions require an entry in
+# docs/security/accepted-risks.md. Every third-party action is pinned to a full commit SHA
+# (see docs/security/dependency-reviews.md for why — including the March 2026 trivy-action tag hijack).
+name: security
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "17 2 * * *" # nightly; also runs the long DAST jobs once Phase 5 enables them
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  semgrep:
+    name: SAST · Semgrep (OWASP + TS + custom rules)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with: { egress-policy: audit }
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - run: python3 -m pip install --disable-pip-version-check semgrep==1.188.0
+      - name: Custom rules still fire on their fixtures
+        run: node scripts/test-semgrep-rules.mjs
+      - name: Scan
+        run: >
+          semgrep scan --metrics=off --error --severity ERROR
+          --config p/owasp-top-ten --config p/typescript --config p/nodejs --config p/javascript
+          --config security/semgrep/oecom.yml
+          --sarif --output semgrep.sarif
+      - uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        if: always()
+        with: { sarif_file: semgrep.sarif, category: semgrep }
+
+  codeql:
+    name: SAST · CodeQL (security-extended)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with: { egress-policy: audit }
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        with:
+          languages: javascript-typescript
+          queries: security-extended
+      - uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+
+  secrets:
+    name: Secrets · gitleaks + TruffleHog
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with: { egress-policy: audit }
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false, fetch-depth: 0 }
+      - name: gitleaks (pinned binary, checksum verified)
+        env:
+          GITLEAKS_VERSION: 8.30.1
+        run: |
+          base="https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}"
+          curl -sSfL -o gitleaks.tgz "$base/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          curl -sSfL -o checksums.txt "$base/gitleaks_${GITLEAKS_VERSION}_checksums.txt"
+          grep " gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz$" checksums.txt | sha256sum -c -
+          tar xzf gitleaks.tgz gitleaks
+          ./gitleaks git --redact --no-banner --exit-code 1 .
+          ./gitleaks dir --redact --no-banner --exit-code 1 .
+      - uses: trufflesecurity/trufflehog@4ef51f69ca6347aaa76a5e64a87eac9c0c909f71 # v3.100.1
+        with:
+          extra_args: --results=verified,unknown --fail
+
+  dependencies:
+    name: Dependencies · pnpm audit · Trivy · SBOM (Syft) + Grype
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with: { egress-policy: audit }
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: "22" }
+      - run: pnpm audit --audit-level high
+      - name: Trivy (vulnerabilities + licenses, filesystem)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0 (post-incident release)
+        with:
+          version: v0.77.0 # pin the scanner binary too; never "latest"
+          scan-type: fs
+          scanners: vuln,license,secret,misconfig
+          severity: HIGH,CRITICAL
+          ignore-unfixed: false
+          exit-code: "1"
+      - name: SBOM (CycloneDX via Syft)
+        uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
+        with:
+          format: cyclonedx-json
+          output-file: sbom.cdx.json
+          upload-artifact: true
+      - name: Grype scan of the SBOM
+        uses: anchore/scan-action@11983a512817154c80a9db660c1a184be7513ed6 # v7.4.3
+        with:
+          sbom: sbom.cdx.json
+          severity-cutoff: high
+          fail-build: true
+
+  osv:
+    name: Dependencies · OSV-Scanner
+    permissions:
+      contents: read
+      security-events: write
+      actions: read
+    uses: google/osv-scanner-action/.github/workflows/osv-scanner-reusable.yml@32d3cd482bdadfb38b186c0ad1b031902d55d932 # v2.7.1
+    with:
+      scan-args: |-
+        --lockfile=pnpm-lock.yaml
+
+  dependency-review:
+    name: Dependency review (PRs)
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with: { egress-policy: audit }
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
+        with:
+          fail-on-severity: high
+          allow-licenses: MIT, ISC, Apache-2.0, BSD-2-Clause, BSD-3-Clause, 0BSD, BlueOak-1.0.0, CC0-1.0, Python-2.0, MPL-2.0
+          comment-summary-in-pr: on-failure
+
+  generated-stores:
+    # Every matrix profile is generated, installed (scripts off), type-checked, tested, built and
+    # scanned. Generated-app scanners run on EVERY profile, not just the repository (Part C).
+    name: Generated store · ${{ matrix.profile }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        profile: ["01", "02", "03", "04", "05", "06", "07", "08", "09", "10", "11", "12"]
+    steps:
+      - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with: { egress-policy: audit }
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: "22", cache: pnpm }
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+      - run: pnpm run build
+      - name: Generate the store (no install yet)
+        run: |
+          mkdir -p out && cd out
+          f=$(ls ../matrix/profiles/${{ matrix.profile }}-*.store.config.json)
+          node ../packages/cli/dist/index.js --config "$f" --skip-install
+          echo "STORE_DIR=$(pwd)/$(ls)" >> "$GITHUB_ENV"
+      - name: Secret scan of what would be committed (gitleaks, store's own config)
+        env: { GITLEAKS_VERSION: 8.30.1 }
+        run: |
+          base="https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}"
+          curl -sSfL -o /tmp/gitleaks.tgz "$base/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          curl -sSfL -o /tmp/checksums.txt "$base/gitleaks_${GITLEAKS_VERSION}_checksums.txt"
+          (cd /tmp && grep " gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz$" checksums.txt | sha256sum -c - && tar xzf gitleaks.tgz gitleaks)
+          cd "$STORE_DIR" && git init -q && git add -A
+          /tmp/gitleaks git --pre-commit --staged --redact --no-banner --config .gitleaks.toml .
+      - name: Install, generate Prisma client, create dev database
+        working-directory: ${{ env.STORE_DIR }}
+        run: |
+          pnpm install --ignore-scripts
+          pnpm exec prisma generate
+          pnpm exec prisma db push
+          pnpm exec tsx prisma/seed.ts
+      - name: Dependency audit (store)
+        working-directory: ${{ env.STORE_DIR }}
+        run: pnpm audit --audit-level high
+      - name: Type-check
+        working-directory: ${{ env.STORE_DIR }}
+        run: pnpm exec tsc --noEmit
+      - name: Store security tests
+        working-directory: ${{ env.STORE_DIR }}
+        run: pnpm test
+      - name: Store security tests on PostgreSQL (the production database engine)
+        # SQLite serialises writers and has 64-bit integers, so races and int4 overflows only show here.
+        # The runner's preinstalled PostgreSQL; a fresh, empty database for this run.
+        working-directory: ${{ env.STORE_DIR }}
+        env: { TEST_DATABASE_URL: "postgresql://shop:shop-ci-only@localhost:5432/shoptest" }
+        run: |
+          sudo systemctl start postgresql.service
+          sudo -u postgres psql -v ON_ERROR_STOP=1 -c "CREATE ROLE shop LOGIN PASSWORD 'shop-ci-only'" -c "CREATE DATABASE shoptest OWNER shop"
+          pnpm exec prisma generate --schema prisma/schema.postgres.prisma
+          pnpm test
+          pnpm exec prisma generate
+      - name: Production build + client-bundle secret scan
+        working-directory: ${{ env.STORE_DIR }}
+        env: { HIBP_CHECK: "false" }
+        run: pnpm run build
+      - name: SAST on the generated store (Semgrep OWASP + custom rules)
+        working-directory: ${{ env.STORE_DIR }}
+        run: |
+          python3 -m pip install --disable-pip-version-check semgrep==1.188.0
+          semgrep scan --metrics=off --error --severity ERROR \
+            --exclude node_modules --exclude .next --exclude src/generated/prisma \
+            --config p/owasp-top-ten --config p/typescript --config p/nextjs \
+            --config "$GITHUB_WORKSPACE/security/semgrep/oecom.yml" .
+      - name: Trivy (vulnerabilities, licenses, misconfig incl. Dockerfile)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0 (post-incident release)
+        with:
+          version: v0.77.0
+          scan-type: fs
+          scan-ref: ${{ env.STORE_DIR }}
+          scanners: vuln,license,misconfig
+          severity: HIGH,CRITICAL
+          skip-dirs: node_modules/.cache,.next
+          exit-code: "1"
+      - name: Docker image builds with placeholders only, and refuses to start without real secrets
+        working-directory: ${{ env.STORE_DIR }}
+        run: |
+          docker build --pull -t "store:${{ matrix.profile }}" .
+          set +e
+          docker run --rm "store:${{ matrix.profile }}"
+          code=$?
+          test "$code" = "1" || { echo "expected exit code 1 (invalid environment), got $code"; exit 1; }
+      - name: Refuses to start with an unsafe configuration
+        working-directory: ${{ env.STORE_DIR }}
+        run: |
+          set +e
+          AUTH_SECRET=changeme timeout 60 pnpm exec next start -p 3001
+          code=$?
+          test "$code" = "1" || { echo "expected exit code 1, got $code"; exit 1; }
+
+  dast:
+    # Decision D8: ZAP baseline + Nuclei on every run; ZAP full (active) scan on the nightly schedule.
+    # SR-C-07: every matrix store is started and scanned (ZAP baseline + Nuclei + app probe on every
+    # run; ZAP full active scan nightly).
+    name: DAST · ZAP + Nuclei + probe (profile ${{ matrix.profile }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        profile: ["01", "02", "03", "04", "05", "06", "07", "08", "09", "10", "11", "12"]
+    steps:
+      - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with: { egress-policy: audit }
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: "22", cache: pnpm }
+      - name: Generate, build and start a store
+        run: |
+          pnpm install --frozen-lockfile --ignore-scripts && pnpm run build
+          mkdir -p out && cd out
+          node ../packages/cli/dist/index.js --config "$(ls ../matrix/profiles/${{ matrix.profile }}-*.store.config.json)" --skip-install
+          cd matrix-${{ matrix.profile }}
+          sed -i 's/^HIBP_CHECK=true/HIBP_CHECK=false/' .env
+          pnpm install --ignore-scripts && pnpm exec prisma generate && pnpm exec prisma db push && pnpm exec tsx prisma/seed.ts
+          pnpm run build
+          nohup pnpm exec next start -p 3000 > ../store.log 2>&1 &
+          for i in $(seq 1 30); do curl -sf http://localhost:3000/api/health && break; sleep 2; done
+      - name: App-specific DAST probe (headers, CSRF, parsing, closed endpoints, leaks, redirects, rate limits)
+        run: node scripts/dast-probe.mjs http://localhost:3000
+      - name: ZAP baseline (passive)
+        uses: zaproxy/action-baseline@de8ad967d3548d44ef623df22cf95c3b0baf8b25 # v0.15.0
+        with:
+          target: http://localhost:3000
+          fail_action: true
+          allow_issue_writing: false
+          rules_file_name: security/zap/rules.tsv
+          artifact_name: zap-baseline-${{ matrix.profile }}
+      - name: ZAP full scan (active) — nightly only
+        if: github.event_name == 'schedule'
+        uses: zaproxy/action-full-scan@3c58388149901b9a03b7718852c5ba889646c27c # v0.13.0
+        with:
+          target: http://localhost:3000
+          fail_action: true
+          allow_issue_writing: false
+          rules_file_name: security/zap/rules.tsv
+          artifact_name: zap-full-${{ matrix.profile }}
+      - uses: projectdiscovery/nuclei-action@cc153d0541e1adf8a42bbe31c0a4fb2376147538 # v3.1.1
+        with:
+          target: http://localhost:3000
+          flags: "-severity high,critical"

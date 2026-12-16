@@ -1,0 +1,13 @@
+node_modules/
+dist/
+coverage/
+packages/core/schemas/
+*.log
+.env
+.env.*
+!.env.example
+.DS_Store
+/tmp/
+Claude outputs/
+packages/cli/modules/
+packages/cli/templates/

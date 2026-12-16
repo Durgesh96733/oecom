@@ -1,0 +1,125 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://oecom.dev/schemas/store-config.schema.json",
+  "title": "store.config.json — single source of truth for a generated store",
+  "description": "The store is regenerable from this file alone. 'resolved' is derived: on regenerate the CLI re-runs resolveProfile(answers) and FAILS if the result differs from 'resolved' (detects hand-edits, tampering, and generator drift). Parsed with a size cap (64 KiB), depth cap (8), and prototype-pollution-safe JSON parsing before this schema runs.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "generator", "project", "answers", "resolved", "template"],
+  "properties": {
+    "$schema": { "type": "string", "maxLength": 200 },
+    "schemaVersion": { "const": 1 },
+
+    "generator": {
+      "type": "object", "additionalProperties": false,
+      "required": ["name", "version"],
+      "properties": {
+        "name": { "type": "string", "pattern": "^(@[a-z0-9-]{1,40}/)?create-[a-z0-9-]{1,40}$" },
+        "version": { "type": "string", "pattern": "^\\d+\\.\\d+\\.\\d+(-[0-9A-Za-z.]{1,30})?$" }
+      }
+    },
+
+    "project": {
+      "type": "object", "additionalProperties": false,
+      "required": ["name", "displayName", "packageManager"],
+      "properties": {
+        "name": { "type": "string", "pattern": "^[a-z][a-z0-9-]{0,49}$", "description": "Used for the directory and package.json name. Strict so it is safe in paths and argv." },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 60, "pattern": "^[\\p{L}\\p{N} &'.,!-]+$", "description": "Shown in UI only; HTML-encoded at render. Never used in paths or shell." },
+        "packageManager": { "enum": ["pnpm", "npm"] },
+        "currency": { "type": "string", "pattern": "^[A-Z]{3}$", "default": "USD" },
+        "locale": { "type": "string", "pattern": "^[a-z]{2}(-[A-Z]{2})?$", "default": "en-US" }
+      }
+    },
+
+    "answers": {
+      "type": "object", "additionalProperties": false,
+      "required": ["productTypes", "businessModels", "customerType", "niche", "region"],
+      "properties": {
+        "productTypes": { "type": "array", "minItems": 1, "maxItems": 4, "uniqueItems": true, "items": { "enum": ["physical", "digital", "services", "perishable"] } },
+        "businessModels": { "type": "array", "minItems": 1, "maxItems": 3, "uniqueItems": true, "items": { "enum": ["one-time", "subscription", "b2b-wholesale", "dropshipping", "marketplace", "print-on-demand"] } },
+        "customerType": { "enum": ["b2c", "b2b", "both"] },
+        "niche": {
+          "type": "object", "additionalProperties": false,
+          "required": ["preset"],
+          "properties": {
+            "preset": { "enum": ["generic", "fashion", "electronics", "courses", "pet-care", "beauty", "grocery", "art"] },
+            "label": { "type": "string", "maxLength": 60, "pattern": "^[\\p{L}\\p{N} &'.,-]*$", "description": "Free text the user typed. Display-only; preset decides behaviour." }
+          }
+        },
+        "region": { "enum": ["none", "in"] },
+        "followUps": {
+          "type": "object", "maxProperties": 60,
+          "propertyNames": { "pattern": "^[a-z][a-zA-Z0-9]{1,40}$", "not": { "enum": ["__proto__", "constructor", "prototype"] } },
+          "additionalProperties": {
+            "oneOf": [
+              { "type": "string", "maxLength": 200 },
+              { "type": "boolean" },
+              { "type": "integer", "minimum": -1000000, "maximum": 1000000000 },
+              { "type": "array", "maxItems": 20, "items": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]{0,40}$" } }
+            ]
+          }
+        }
+      }
+    },
+
+    "resolved": {
+      "type": "object", "additionalProperties": false,
+      "required": ["modules", "securityProfile", "warnings"],
+      "properties": {
+        "modules": {
+          "type": "array", "minItems": 1, "maxItems": 40,
+          "items": {
+            "type": "object", "additionalProperties": false,
+            "required": ["id", "version"],
+            "properties": {
+              "id": { "type": "string", "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$" },
+              "version": { "type": "string", "pattern": "^\\d+\\.\\d+\\.\\d+$" }
+            }
+          }
+        },
+        "securityProfile": {
+          "type": "object", "additionalProperties": false,
+          "required": ["controls"],
+          "properties": {
+            "controls": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "type": "string", "pattern": "^[a-z0-9-]{3,40}$" } }
+          }
+        },
+        "warnings": { "type": "array", "maxItems": 30, "items": { "type": "string", "pattern": "^W-[A-Z0-9-]{2,40}$" } }
+      }
+    },
+
+    "template": {
+      "type": "object", "additionalProperties": false,
+      "required": ["source", "id"],
+      "properties": {
+        "source": { "enum": ["builtin", "path", "github"] },
+        "id": { "type": "string", "pattern": "^[a-z][a-z0-9-]{1,40}$" },
+        "repo": { "type": "string", "pattern": "^[A-Za-z0-9-]{1,39}/[A-Za-z0-9._-]{1,100}$" },
+        "commit": { "type": "string", "pattern": "^[0-9a-f]{40}$" },
+        "integrity": { "type": "string", "pattern": "^sha256-[A-Za-z0-9+/]{43}=$", "description": "Hash of the normalized template file set, checked on regenerate." },
+        "localPath": { "type": "string", "maxLength": 260 }
+      },
+      "allOf": [
+        { "if": { "properties": { "source": { "const": "github" } } }, "then": { "required": ["repo", "commit", "integrity"] } },
+        { "if": { "properties": { "source": { "const": "path" } } }, "then": { "required": ["localPath", "integrity"] } }
+      ]
+    },
+
+    "overrides": {
+      "type": "object", "additionalProperties": false,
+      "description": "User overrides are the LAST merge layer but may only touch presentation. There is deliberately no key that can disable a module or a security control.",
+      "properties": {
+        "tokens": {
+          "type": "object", "maxProperties": 40,
+          "propertyNames": { "pattern": "^(color|font|radius|space)\\.[a-z][a-zA-Z0-9]{0,30}$" },
+          "additionalProperties": { "type": "string", "maxLength": 60, "pattern": "^[#A-Za-z0-9 .,()%'-]+$" }
+        },
+        "layoutVariants": {
+          "type": "object", "maxProperties": 10,
+          "propertyNames": { "enum": ["home", "catalog", "productPage", "cart", "account"] },
+          "additionalProperties": { "type": "string", "pattern": "^[a-z][a-z0-9-]{1,30}$" }
+        }
+      }
+    }
+  }
+}

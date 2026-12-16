@@ -1,0 +1,141 @@
+{
+  "schemaVersion": 1,
+  "id": "niche-courses",
+  "version": "0.1.0",
+  "kind": "niche-pack",
+  "status": "stable",
+  "description": "Online courses niche pack: product attributes shown on product pages and, where marked, used as catalog filters; sample data.",
+  "activatesWhen": {
+    "niche": [
+      "courses"
+    ]
+  },
+  "requires": [],
+  "conflictsWith": [],
+  "contributes": {
+    "features": [
+      "product-attributes",
+      "catalog-filters"
+    ],
+    "dataModels": {
+      "fragments": [],
+      "extends": []
+    },
+    "checkoutSteps": [],
+    "layouts": {},
+    "routes": [],
+    "env": [],
+    "seed": [
+      "prisma/seeds/niche-courses.ts"
+    ],
+    "attributes": [
+      {
+        "key": "level",
+        "label": "Level",
+        "type": "enum",
+        "values": [
+          "Beginner",
+          "Intermediate",
+          "Advanced"
+        ],
+        "filterable": true
+      },
+      {
+        "key": "duration",
+        "label": "Duration",
+        "type": "number",
+        "unit": "hours",
+        "filterable": false
+      },
+      {
+        "key": "language",
+        "label": "Language",
+        "type": "enum",
+        "values": [
+          "English",
+          "Hindi",
+          "Spanish",
+          "French",
+          "German",
+          "Portuguese"
+        ],
+        "filterable": true
+      },
+      {
+        "key": "format",
+        "label": "Format",
+        "type": "enum",
+        "values": [
+          "Video",
+          "Text",
+          "Live"
+        ],
+        "filterable": true
+      },
+      {
+        "key": "certificate",
+        "label": "Certificate",
+        "type": "enum",
+        "values": [
+          "Yes",
+          "No"
+        ],
+        "filterable": false
+      }
+    ]
+  },
+  "security": {
+    "threatModel": "docs/threats/niche-courses.md",
+    "assets": [
+      "product attribute data",
+      "catalog filter queries"
+    ],
+    "trustBoundaries": [
+      {
+        "from": "shopper browser",
+        "to": "catalog page",
+        "data": "filter query parameters"
+      },
+      {
+        "from": "store admin / seed",
+        "to": "product pages",
+        "data": "attribute values"
+      }
+    ],
+    "requiredControls": [
+      "output-encoding",
+      "zod-boundary-validation",
+      "no-raw-sql"
+    ],
+    "abuseCases": [
+      {
+        "id": "NCH-01",
+        "description": "Attribute values stored in the database render as script or markup on the storefront.",
+        "stride": [
+          "T"
+        ],
+        "mitigatedBy": [
+          "output-encoding"
+        ],
+        "test": "tests/security/niche-courses-attributes.test.ts"
+      },
+      {
+        "id": "NCH-02",
+        "description": "Crafted catalog filter parameters inject query conditions, reach undeclared attributes or overload the catalog query.",
+        "stride": [
+          "T",
+          "D",
+          "I"
+        ],
+        "mitigatedBy": [
+          "zod-boundary-validation",
+          "no-raw-sql"
+        ],
+        "test": "tests/security/niche-courses-attributes.test.ts"
+      }
+    ],
+    "securityTests": [
+      "tests/security/niche-courses-*.test.ts"
+    ]
+  }
+}

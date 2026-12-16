@@ -1,0 +1,136 @@
+# Custom rules for this repository (SR-C-01). Run alongside the public OWASP / TypeScript rule packs.
+# Every rule here maps to a requirement id in docs/security/requirements.md.
+rules:
+  - id: oecom-no-eval-or-function
+    languages: [typescript, javascript]
+    severity: ERROR
+    message: eval / Function construct code from strings (SR-B-01).
+    pattern-either:
+      - pattern: eval(...)
+      - pattern: new Function(...)
+      - pattern: Function(...)
+
+  - id: oecom-no-dynamic-import
+    languages: [typescript, javascript]
+    severity: ERROR
+    message: Dynamic import/require of a non-literal can load template-controlled code (SR-B-01).
+    patterns:
+      - pattern-either:
+          - pattern: import($X)
+          - pattern: require($X)
+      - pattern-not: import("...")
+      - pattern-not: require("...")
+
+  - id: oecom-no-shell
+    languages: [typescript, javascript]
+    severity: ERROR
+    message: Never start a shell. Use execFile with an argv array via packages/core/src/exec/run.ts (SR-B-06).
+    pattern-either:
+      - pattern: |
+          { ..., shell: true, ... }
+      - patterns:
+          - pattern-either:
+              - pattern-inside: |
+                  import { ..., exec, ... } from "$M"
+                  ...
+              - pattern-inside: |
+                  import { ..., execSync, ... } from "$M"
+                  ...
+          - metavariable-regex:
+              metavariable: $M
+              regex: ^(node:)?child_process$
+          - pattern-either:
+              - pattern: exec(...)
+              - pattern: execSync(...)
+      - patterns:
+          - pattern-inside: |
+              import * as $CP from "$M"
+              ...
+          - metavariable-regex:
+              metavariable: $M
+              regex: ^(node:)?child_process$
+          - pattern-either:
+              - pattern: $CP.exec(...)
+              - pattern: $CP.execSync(...)
+
+  - id: oecom-child-process-outside-exec
+    languages: [typescript, javascript]
+    severity: ERROR
+    message: Only packages/core/src/exec/run.ts may import child_process (SR-B-06).
+    paths:
+      exclude: [packages/core/src/exec/run.ts, modules/core/files/tests/global-setup.ts]
+    pattern-either:
+      - pattern: import $X from "child_process"
+      - pattern: import $X from "node:child_process"
+      - pattern: import { $X } from "child_process"
+      - pattern: import { $X } from "node:child_process"
+      - pattern: import * as $X from "child_process"
+      - pattern: import * as $X from "node:child_process"
+      - pattern: require("child_process")
+      - pattern: require("node:child_process")
+
+  - id: oecom-no-raw-sql
+    languages: [typescript, javascript]
+    severity: ERROR
+    message: Raw SQL is banned in generated stores; use Prisma query builders (no-raw-sql).
+    pattern-either:
+      - pattern: $DB.$queryRaw(...)
+      - pattern: $DB.$executeRaw(...)
+      - pattern: $DB.$queryRawUnsafe(...)
+      - pattern: $DB.$executeRawUnsafe(...)
+      - pattern: $DB.$queryRaw`...`
+      - pattern: $DB.$executeRaw`...`
+
+  - id: oecom-unsanitized-html
+    languages: [typescript, javascript]
+    severity: ERROR
+    message: dangerouslySetInnerHTML only with DOMPurify.sanitize(...) (output-encoding).
+    patterns:
+      - pattern: |
+          <$EL dangerouslySetInnerHTML={{ __html: $X }} />
+      - pattern-not: |
+          <$EL dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(...) }} />
+
+  - id: oecom-client-price-trust
+    languages: [typescript, javascript]
+    severity: ERROR
+    message: Prices, totals and currency must be computed on the server from the database, never read from the request (server-side-pricing).
+    pattern-either:
+      - pattern: $REQ.body.price
+      - pattern: $REQ.body.total
+      - pattern: $REQ.body.amount
+      - pattern: $REQ.body.currency
+      - pattern: $BODY.unitPrice
+      - pattern: (await $REQ.json()).price
+      - pattern: (await $REQ.json()).total
+
+  - id: oecom-unvalidated-request
+    languages: [typescript, javascript]
+    severity: WARNING
+    message: Request data must pass a zod schema before use (zod-boundary-validation). Parse with schema.parse(await req.json()).
+    patterns:
+      - pattern: await $REQ.json()
+      - pattern-not-inside: $SCHEMA.parse(await $REQ.json())
+      - pattern-not-inside: $SCHEMA.safeParse(await $REQ.json())
+
+  - id: oecom-fetch-redirect-follow
+    languages: [typescript, javascript]
+    severity: WARNING
+    message: Server-side fetch must not follow redirects automatically (ssrf-guard). Pass redirect "manual" and route through the SSRF guard.
+    patterns:
+      - pattern: fetch($URL, ...)
+      - pattern-not: |
+          fetch($URL, { ..., redirect: "manual", ... })
+      - pattern-not-inside: |
+          function $F(...) { ... }
+          ...
+    paths:
+      exclude: ["**/test/**"]
+
+  - id: oecom-weak-random-for-secrets
+    languages: [typescript, javascript]
+    severity: ERROR
+    message: Math.random is not a CSPRNG. Use crypto.randomBytes / randomUUID for tokens, keys and codes (csprng-license-keys, single-use-hashed-tokens).
+    pattern: Math.random()
+    paths:
+      exclude: ["**/test/**"]

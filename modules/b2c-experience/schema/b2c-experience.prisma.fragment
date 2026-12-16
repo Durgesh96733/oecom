@@ -1,0 +1,59 @@
+// b2c-experience (D17): reviews, wishlists, promo codes.
+
+model Review {
+  id        String   @id @default(cuid())
+  productId String
+  userId    String
+  // 1..5
+  rating    Int
+  title     String
+  body      String
+  // Shown as "Asha R." — copied at writing time, never the e-mail.
+  author    String
+  // pending | published | hidden
+  status    String
+  createdAt DateTime @default(now())
+  @@unique([productId, userId])
+  @@index([productId, status, createdAt])
+}
+
+model WishlistItem {
+  id        String   @id @default(cuid())
+  userId    String
+  productId String
+  createdAt DateTime @default(now())
+  @@unique([userId, productId])
+}
+
+model Coupon {
+  id               String   @id @default(cuid())
+  // Stored upper-case; matched case-insensitively by upper-casing the input.
+  code             String   @unique
+  // percent | fixed
+  type             String
+  // percent: basis points (1000 = 10%); fixed: minor units in `currency`
+  value            Int
+  currency         String?
+  minSubtotalMinor Int      @default(0)
+  // null = unlimited
+  maxUses          Int?
+  uses             Int      @default(0)
+  oncePerCustomer  Boolean  @default(false)
+  startsAt         DateTime?
+  endsAt           DateTime?
+  active           Boolean  @default(true)
+  createdAt        DateTime @default(now())
+  redemptions      CouponRedemption[]
+}
+
+model CouponRedemption {
+  id        String   @id @default(cuid())
+  couponId  String
+  coupon    Coupon   @relation(fields: [couponId], references: [id], onDelete: Cascade)
+  orderId   String   @unique
+  userId    String
+  // Set only for once-per-customer coupons, so the unique index below enforces "once".
+  onceKey   String?  @unique
+  createdAt DateTime @default(now())
+  @@index([couponId])
+}

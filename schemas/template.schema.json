@@ -1,0 +1,54 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://oecom.dev/schemas/template.schema.json",
+  "title": "Store template manifest (template.json)",
+  "description": "Decision D4: a CUSTOM template is data only — design tokens, layout-variant choices from fixed lists, CSS, raster images and WOFF2 fonts. No JS/TSX/SVG. First-party templates may additionally ship components from inside this repository, never from a downloaded template.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "id", "name", "version", "description", "supports", "tokens", "layoutVariants", "preview"],
+  "properties": {
+    "$schema": { "type": "string", "maxLength": 200 },
+    "schemaVersion": { "const": 1 },
+    "id": { "type": "string", "pattern": "^[a-z][a-z0-9-]{1,40}$" },
+    "name": { "type": "string", "minLength": 1, "maxLength": 60, "pattern": "^[\\p{L}\\p{N} &'.,-]+$" },
+    "version": { "type": "string", "pattern": "^\\d+\\.\\d+\\.\\d+$" },
+    "description": { "type": "string", "minLength": 10, "maxLength": 300, "pattern": "^[\\p{L}\\p{N} &'.,:;()!?/-]+$" },
+    "author": { "type": "string", "maxLength": 80, "pattern": "^[\\p{L}\\p{N} &'.,@()-]+$" },
+    "license": { "type": "string", "pattern": "^[A-Za-z0-9.+-]{2,40}$" },
+    "supports": {
+      "type": "object", "additionalProperties": false,
+      "description": "Used only for the profile match score when recommending templates.",
+      "properties": {
+        "productTypes": { "type": "array", "uniqueItems": true, "items": { "enum": ["physical", "digital", "services", "perishable"] } },
+        "businessModels": { "type": "array", "uniqueItems": true, "items": { "enum": ["one-time", "subscription", "b2b-wholesale", "dropshipping", "marketplace", "print-on-demand"] } },
+        "customerTypes": { "type": "array", "uniqueItems": true, "items": { "enum": ["b2c", "b2b", "both"] } },
+        "niches": { "type": "array", "uniqueItems": true, "maxItems": 20, "items": { "type": "string", "pattern": "^[a-z][a-z0-9-]{1,30}$" } }
+      }
+    },
+    "tokens": {
+      "type": "object", "minProperties": 1, "maxProperties": 80,
+      "propertyNames": { "pattern": "^(color|font|radius|space|shadow)\\.[a-z][a-zA-Z0-9]{0,30}$" },
+      "additionalProperties": { "type": "string", "maxLength": 80, "pattern": "^[#A-Za-z0-9 .,()%'-]+$" },
+      "description": "Values cannot contain ';', '{', '}', ':', '/', '\\\\' or quotes-other-than-apostrophe, so they cannot break out of a CSS declaration or load a URL."
+    },
+    "layoutVariants": {
+      "type": "object", "additionalProperties": false,
+      "properties": {
+        "home": { "enum": ["hero-grid", "editorial", "catalog-first", "minimal"] },
+        "catalog": { "enum": ["grid", "list", "masonry"] },
+        "productPage": { "enum": ["gallery-left", "gallery-top", "spec-table", "split"] },
+        "cart": { "enum": ["page", "drawer"] },
+        "account": { "enum": ["sidebar", "tabs"] }
+      }
+    },
+    "stylesheets": { "type": "array", "maxItems": 10, "items": { "type": "string", "allOf": [{ "$ref": "#/$defs/assetPath" }], "pattern": "\\.css$" } },
+    "fonts": { "type": "array", "maxItems": 12, "items": { "type": "string", "allOf": [{ "$ref": "#/$defs/assetPath" }], "pattern": "\\.woff2$" } },
+    "preview": { "type": "string", "allOf": [{ "$ref": "#/$defs/assetPath" }], "pattern": "\\.(png|jpe?g|webp|avif)$" }
+  },
+  "$defs": {
+    "assetPath": {
+      "type": "string", "maxLength": 200,
+      "pattern": "^(?![/\\\\])(?!.*(^|/)\\.\\.(/|$))(?!.*\\\\)(?!.*:)[A-Za-z0-9._/-]+$"
+    }
+  }
+}

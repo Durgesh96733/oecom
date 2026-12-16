@@ -1,0 +1,11 @@
+name: Feature or module request
+description: Propose a feature, module, template or niche pack
+labels: [enhancement]
+body:
+  - type: textarea
+    id: need
+    attributes: { label: What store owners need, description: Which profile (product type / business model / customer / niche) does this serve? }
+    validations: { required: true }
+  - type: textarea
+    id: risks
+    attributes: { label: Security considerations, description: "What new data, roles, routes or third-party calls would this add?" }

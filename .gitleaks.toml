@@ -1,0 +1,16 @@
+# Default gitleaks rules. Any allowlist here needs an accepted-risks.md entry.
+[extend]
+useDefault = true
+
+# suppress:gitleaks:fake-test-credentials
+# Only these exact fake-value patterns are ignored, wherever they appear. There is deliberately no
+# path-based rule: gitleaks 8.30 ignores `condition = "AND"` in directory scans, so a path rule
+# would hide every secret in that folder (verified, Phase 2 red-team RT-18).
+[[allowlists]]
+description = "Deliberately fake credentials used by the security tests (value-specific; no path rule)"
+regexes = [
+  '''sk_(?:test|live)_0123456789abcdef''',
+  '''whsec_(?:test_)?0123456789abcdef''',
+  '''correct-horse-battery-staple-42''',
+  '''^fake-[A-Za-z0-9]''',
+]

@@ -1,0 +1,252 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://oecom.dev/schemas/module.schema.json",
+  "title": "Capability module manifest (module.json)",
+  "description": "Structural schema. A second, semantic validator (packages/core/src/manifest/semantic.ts) enforces cross-file rules listed in docs/phase-0/README.md section 3.2. Both must pass in CI.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "id", "version", "kind", "status", "description", "activatesWhen", "requires", "conflictsWith", "contributes", "security"],
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "id": { "$ref": "#/$defs/moduleId" },
+    "version": { "type": "string", "pattern": "^(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.(0|[1-9]\\d*)$" },
+    "kind": { "enum": ["core", "capability", "experience", "niche-pack", "region-pack"] },
+    "status": { "enum": ["stable", "stub"], "description": "A stub must still ship a complete security block; its routes must return 501 and be listed in the accepted-risk register." },
+    "description": { "type": "string", "minLength": 10, "maxLength": 300 },
+
+    "activatesWhen": { "$ref": "#/$defs/condition" },
+    "requires": { "type": "array", "uniqueItems": true, "maxItems": 20, "items": { "$ref": "#/$defs/moduleId" } },
+    "conflictsWith": {
+      "type": "array", "maxItems": 20,
+      "items": {
+        "type": "object", "additionalProperties": false,
+        "required": ["module", "reason", "resolution"],
+        "properties": {
+          "module": { "$ref": "#/$defs/moduleId" },
+          "reason": { "type": "string", "minLength": 10, "maxLength": 300 },
+          "resolution": { "enum": ["reject", "prefer-self", "prefer-other"], "description": "reject = stop with explanation. prefer-* = drop the other module and emit a warning (never silent)." }
+        }
+      }
+    },
+
+    "questions": {
+      "type": "array", "maxItems": 15,
+      "items": { "$ref": "#/$defs/question" }
+    },
+
+    "contributes": {
+      "type": "object", "additionalProperties": false,
+      "required": ["features", "dataModels", "checkoutSteps", "layouts", "routes", "env", "seed"],
+      "properties": {
+        "features": {
+          "type": "array", "maxItems": 50, "uniqueItems": true,
+          "items": { "type": "string", "pattern": "^[a-z][a-z0-9-]{1,48}$" }
+        },
+        "dataModels": {
+          "type": "object", "additionalProperties": false,
+          "required": ["fragments", "extends"],
+          "properties": {
+            "fragments": { "type": "array", "maxItems": 20, "items": { "type": "string", "allOf": [{ "$ref": "#/$defs/relPath" }], "pattern": "\\.prisma\\.fragment$" } },
+            "extends": {
+              "type": "array", "maxItems": 50,
+              "description": "Additive fields on models owned by other modules (Prisma has no partial models). Composer appends; duplicate field name with a different definition fails the build.",
+              "items": {
+                "type": "object", "additionalProperties": false,
+                "required": ["model", "field", "definition"],
+                "properties": {
+                  "model": { "type": "string", "pattern": "^[A-Z][A-Za-z0-9]{1,48}$" },
+                  "field": { "type": "string", "pattern": "^[a-z][A-Za-z0-9]{1,48}$" },
+                  "definition": { "type": "string", "pattern": "^[A-Za-z0-9_\\[\\]?@(),:\" .=-]{1,200}$" }
+                }
+              }
+            }
+          }
+        },
+        "checkoutSteps": {
+          "type": "array", "maxItems": 10,
+          "items": {
+            "type": "object", "additionalProperties": false,
+            "required": ["id", "order", "component", "when"],
+            "properties": {
+              "id": { "type": "string", "pattern": "^[a-z][a-z0-9-]{1,40}$" },
+              "order": { "type": "integer", "minimum": 0, "maximum": 100 },
+              "component": { "$ref": "#/$defs/relPath" },
+              "serverHandler": { "$ref": "#/$defs/relPath", "description": "Server action that validates and persists this step. Required for any step that writes state." },
+              "when": { "enum": ["always", "cart-has-physical", "cart-has-digital", "cart-has-service", "cart-has-subscription", "buyer-is-company", "needs-delivery-slot"] },
+              "terminal": { "type": "boolean", "default": false, "description": "e.g. b2b request-quote ends checkout without payment." }
+            }
+          }
+        },
+        "layouts": {
+          "type": "object", "additionalProperties": false,
+          "patternProperties": {
+            "^(home|catalog|productPage|cart|checkout|accountStep|account|orderDetail|admin|vendorDashboard)\\.[a-z][a-zA-Z0-9]{1,30}$": { "$ref": "#/$defs/relPath" }
+          },
+          "description": "Keys are <page>.<slot>. Two modules filling the same slot fails unless the slot is declared multi-fill in the base app."
+        },
+        "routes": {
+          "type": "array", "maxItems": 40,
+          "items": {
+            "type": "object", "additionalProperties": false,
+            "required": ["path", "kind", "access", "methods"],
+            "properties": {
+              "path": { "type": "string", "pattern": "^/(?!.*/\\.\\.(/|$))[a-z0-9\\[\\]/._-]{0,120}$", "description": "Next.js route path. '..' is refused as a segment; '[...slug]' catch-alls are allowed." },
+              "kind": { "enum": ["page", "api", "webhook", "server-action"] },
+              "access": { "enum": ["public", "customer", "company-member", "company-admin", "vendor", "admin", "signed-webhook"], "description": "Deny-by-default: every route must declare who may call it. Object-level rules live in the policy layer." },
+              "methods": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "enum": ["GET", "POST", "PUT", "PATCH", "DELETE"] } },
+              "rateLimit": { "enum": ["none", "standard", "strict", "auth"] },
+              "resource": { "type": "string", "pattern": "^[a-z][a-z0-9-]{1,40}$", "description": "Policy-layer resource type for object-level authz (e.g. order, invoice, download)." }
+            },
+            "allOf": [
+              { "if": { "properties": { "kind": { "const": "webhook" } } }, "then": { "properties": { "access": { "const": "signed-webhook" } } } },
+              { "if": { "properties": { "access": { "const": "signed-webhook" } } }, "then": { "properties": { "kind": { "const": "webhook" } } } },
+              { "if": { "properties": { "methods": { "type": "array", "contains": { "enum": ["POST", "PUT", "PATCH", "DELETE"] } } } }, "then": { "required": ["rateLimit"] } }
+            ]
+          }
+        },
+        "env": {
+          "type": "array", "maxItems": 20,
+          "items": {
+            "type": "object", "additionalProperties": false,
+            "required": ["name", "required", "secret", "validator"],
+            "properties": {
+              "name": { "type": "string", "pattern": "^[A-Z][A-Z0-9_]{1,60}$" },
+              "required": { "type": "boolean" },
+              "secret": { "type": "boolean" },
+              "validator": { "enum": ["url", "https-url", "app-url", "db-url", "app-env", "payment-provider", "email-provider", "nonempty", "secret-32", "stripe-secret-key", "stripe-webhook-secret", "razorpay-key-id", "razorpay-secret", "gstin", "time-zone", "int", "bool", "email"] }
+            },
+            "if": { "properties": { "secret": { "const": true } } },
+            "then": { "properties": { "name": { "type": "string", "not": { "type": "string", "pattern": "^NEXT_PUBLIC_" } } } }
+          }
+        },
+        "seed": { "type": "array", "maxItems": 10, "items": { "type": "string", "allOf": [{ "$ref": "#/$defs/relPath" }], "pattern": "^prisma/seeds/[a-z0-9-]+\\.ts$" }, "description": "Seed scripts inside the module's files/ folder; each default-exports async (db) => void." },
+        "hooks": { "type": "string", "allOf": [{ "$ref": "#/$defs/relPath" }], "pattern": "^src/modules/[a-z0-9-]+/hooks\\.ts$", "description": "Optional. Default-exports a StoreHooks object (pricing, stock, adjustments, cart facts, policies). Collected into src/generated/hooks.ts." },
+        "attributes": {
+          "type": "array", "maxItems": 20,
+          "description": "Optional (niche packs). Product attributes shown on product pages; enum attributes marked filterable become catalog filters. Values use a restricted character set so they are safe in URLs, queries and HTML.",
+          "items": {
+            "type": "object", "additionalProperties": false,
+            "required": ["key", "label", "type", "filterable"],
+            "properties": {
+              "key": { "type": "string", "pattern": "^[a-z][a-zA-Z0-9]{1,30}$" },
+              "label": { "type": "string", "minLength": 1, "maxLength": 40, "pattern": "^[A-Za-z0-9 ()/&.,-]+$" },
+              "type": { "enum": ["text", "enum", "number"] },
+              "unit": { "type": "string", "maxLength": 12, "pattern": "^[A-Za-z0-9 %./-]+$" },
+              "values": { "type": "array", "minItems": 1, "maxItems": 40, "uniqueItems": true, "items": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9 .+/-]{0,29}$" } },
+              "filterable": { "type": "boolean" }
+            },
+            "allOf": [
+              { "if": { "properties": { "type": { "const": "enum" } } }, "then": { "required": ["values"] }, "else": { "not": { "required": ["values"] } } },
+              { "if": { "properties": { "filterable": { "const": true } } }, "then": { "properties": { "type": { "const": "enum" } } } }
+            ]
+          }
+        }
+      }
+    },
+
+    "security": {
+      "type": "object", "additionalProperties": false,
+      "required": ["threatModel", "assets", "trustBoundaries", "requiredControls", "abuseCases", "securityTests"],
+      "properties": {
+        "threatModel": { "type": "string", "allOf": [{ "$ref": "#/$defs/relPath" }], "pattern": "^docs/threats/[a-z0-9-]+\\.md$" },
+        "assets": { "type": "array", "minItems": 1, "maxItems": 20, "items": { "type": "string", "minLength": 3, "maxLength": 120 } },
+        "trustBoundaries": {
+          "type": "array", "minItems": 1, "maxItems": 20,
+          "items": {
+            "type": "object", "additionalProperties": false,
+            "required": ["from", "to", "data"],
+            "properties": {
+              "from": { "type": "string", "maxLength": 60 },
+              "to": { "type": "string", "maxLength": 60 },
+              "data": { "type": "string", "maxLength": 200 }
+            }
+          }
+        },
+        "requiredControls": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "$ref": "#/$defs/controlId" } },
+        "abuseCases": {
+          "type": "array", "minItems": 1, "maxItems": 40,
+          "items": {
+            "type": "object", "additionalProperties": false,
+            "required": ["id", "description", "stride", "mitigatedBy", "test"],
+            "properties": {
+              "id": { "type": "string", "pattern": "^[A-Z][A-Z0-9]{1,5}-[0-9]{2,3}$" },
+              "description": { "type": "string", "minLength": 10, "maxLength": 300 },
+              "stride": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "enum": ["S", "T", "R", "I", "D", "E"] } },
+              "mitigatedBy": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/controlId" } },
+              "test": { "type": "string", "pattern": "^tests/security/[a-z0-9-]+\\.test\\.ts(#[a-zA-Z0-9 _-]{1,100})?$" }
+            }
+          }
+        },
+        "securityTests": { "type": "array", "minItems": 1, "items": { "type": "string", "pattern": "^tests/security/[a-z0-9*-]+\\.test\\.ts$" } }
+      }
+    }
+  },
+
+  "$defs": {
+    "moduleId": { "type": "string", "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$", "maxLength": 40 },
+    "relPath": {
+      "type": "string", "maxLength": 200,
+      "pattern": "^(?![/\\\\])(?!.*(^|/)\\.\\.(/|$))(?!.*\\\\)(?!.*:)[A-Za-z0-9._/\\[\\]-]+$",
+      "description": "Relative, forward-slash, no '..', no absolute, no backslash, no drive letter."
+    },
+    "axisValue": {
+      "type": "object", "additionalProperties": false, "minProperties": 1, "maxProperties": 1,
+      "properties": {
+        "productTypes": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "enum": ["physical", "digital", "services", "perishable"] } },
+        "businessModels": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "enum": ["one-time", "subscription", "b2b-wholesale", "dropshipping", "marketplace", "print-on-demand"] } },
+        "customerType": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "enum": ["b2c", "b2b", "both"] } },
+        "niche": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "type": "string", "pattern": "^[a-z][a-z0-9-]{1,30}$" } },
+        "region": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "enum": ["none", "in"] } },
+        "module": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "$ref": "#/$defs/moduleId" } }
+      },
+      "description": "Matches when the answer for that axis intersects the listed values. 'module' matches already-active modules (resolved to a fixpoint)."
+    },
+    "condition": {
+      "description": "Declarative only. No expressions, no code. Max nesting depth enforced by semantic validator (3).",
+      "oneOf": [
+        { "const": "always" },
+        { "$ref": "#/$defs/axisValue" },
+        { "type": "object", "additionalProperties": false, "required": ["anyOf"], "properties": { "anyOf": { "type": "array", "minItems": 1, "maxItems": 10, "items": { "$ref": "#/$defs/condition" } } } },
+        { "type": "object", "additionalProperties": false, "required": ["allOf"], "properties": { "allOf": { "type": "array", "minItems": 1, "maxItems": 10, "items": { "$ref": "#/$defs/condition" } } } },
+        { "type": "object", "additionalProperties": false, "required": ["not"], "properties": { "not": { "$ref": "#/$defs/condition" } } }
+      ]
+    },
+    "question": {
+      "type": "object", "additionalProperties": false,
+      "required": ["id", "prompt", "type", "default"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-z][a-zA-Z0-9]{1,40}$", "not": { "enum": ["__proto__", "constructor", "prototype"] } },
+        "prompt": { "type": "string", "minLength": 5, "maxLength": 200 },
+        "type": { "enum": ["select", "multiselect", "confirm", "text", "integer"] },
+        "options": { "type": "array", "maxItems": 20, "items": { "type": "object", "additionalProperties": false, "required": ["value", "label"], "properties": { "value": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]{0,40}$" }, "label": { "type": "string", "maxLength": 80 }, "hint": { "type": "string", "maxLength": 120 } } } },
+        "default": { "type": ["string", "boolean", "integer", "array"] },
+        "askWhen": { "$ref": "#/$defs/condition" },
+        "text": { "type": "object", "additionalProperties": false, "properties": { "maxLength": { "type": "integer", "minimum": 1, "maximum": 200 }, "charset": { "enum": ["label", "slug", "email"] } } },
+        "integer": { "type": "object", "additionalProperties": false, "required": ["min", "max"], "properties": { "min": { "type": "integer" }, "max": { "type": "integer" } } }
+      },
+      "allOf": [
+        { "if": { "properties": { "type": { "enum": ["select", "multiselect"] } } }, "then": { "required": ["options"] } },
+        { "if": { "properties": { "type": { "const": "text" } } }, "then": { "required": ["text"] } },
+        { "if": { "properties": { "type": { "const": "integer" } } }, "then": { "required": ["integer"] } }
+      ]
+    },
+    "controlId": {
+      "description": "Closed catalogue. Each id maps to an implementation and a test in docs/security/requirements.md. Typos fail validation.",
+      "enum": [
+        "server-side-pricing", "integer-money", "quantity-bounds", "order-state-machine",
+        "webhook-signature-verify", "webhook-replay-window", "webhook-amount-match", "webhook-idempotency",
+        "inventory-row-lock", "coupon-atomic-redeem", "idempotency-key-checkout",
+        "pci-saq-a-hosted-payment",
+        "session-cookie-hardening", "session-rotation", "argon2id-passwords", "breached-password-check",
+        "no-account-enumeration", "rate-limit-auth", "rate-limit-sensitive", "single-use-hashed-tokens", "admin-mfa-required",
+        "central-policy-deny-default", "object-level-authz", "tenant-isolation-vendor", "tenant-isolation-company", "admin-route-isolation", "audit-log",
+        "zod-boundary-validation", "no-raw-sql", "output-encoding", "csp-nonce", "security-headers", "csrf-protection", "cors-allowlist",
+        "safe-redirects", "ssrf-guard", "upload-hardening",
+        "signed-expiring-downloads", "download-limits", "csprng-license-keys",
+        "env-validation-at-boot", "no-secrets-in-client-bundle", "pii-minimization", "pii-log-redaction", "field-encryption-at-rest",
+        "data-export-delete", "generic-prod-errors",
+        "pinned-dependencies", "nonroot-container"
+      ]
+    }
+  }
+}

@@ -1,0 +1,125 @@
+{
+  "schemaVersion": 1,
+  "id": "marketplace",
+  "version": "0.1.0",
+  "kind": "capability",
+  "status": "stub",
+  "description": "Multiple vendors with their own catalog, orders, commission and dashboard. Stub in v0.1.",
+  "activatesWhen": {
+    "businessModels": [
+      "marketplace"
+    ]
+  },
+  "requires": [],
+  "conflictsWith": [],
+  "contributes": {
+    "features": [
+      "vendors",
+      "commission",
+      "vendor-dashboard"
+    ],
+    "dataModels": {
+      "fragments": [
+        "schema/marketplace.prisma.fragment"
+      ],
+      "extends": []
+    },
+    "checkoutSteps": [],
+    "layouts": {
+      "productPage.vendorBadge": "components/product/VendorBadge.tsx",
+      "vendorDashboard.main": "components/vendor/Dashboard.tsx",
+      "admin.vendors": "components/admin/Vendors.tsx"
+    },
+    "routes": [
+      {
+        "path": "/vendor",
+        "kind": "page",
+        "access": "vendor",
+        "methods": [
+          "GET"
+        ]
+      },
+      {
+        "path": "/api/vendor/products/[id]",
+        "kind": "api",
+        "access": "vendor",
+        "methods": [
+          "GET",
+          "PATCH"
+        ],
+        "rateLimit": "standard",
+        "resource": "vendor-product"
+      }
+    ],
+    "env": [],
+    "seed": [
+      "prisma/seeds/marketplace.ts"
+    ]
+  },
+  "security": {
+    "threatModel": "docs/threats/marketplace.md",
+    "assets": [
+      "vendor catalogs",
+      "vendor payouts",
+      "commission rates"
+    ],
+    "trustBoundaries": [
+      {
+        "from": "vendor browser",
+        "to": "store server",
+        "data": "catalog and order actions"
+      }
+    ],
+    "requiredControls": [
+      "audit-log",
+      "object-level-authz",
+      "rate-limit-sensitive",
+      "server-side-pricing",
+      "tenant-isolation-vendor"
+    ],
+    "abuseCases": [
+      {
+        "id": "MKT-01",
+        "description": "Vendor A reads or edits vendor B's products or orders.",
+        "stride": [
+          "I",
+          "T",
+          "E"
+        ],
+        "mitigatedBy": [
+          "tenant-isolation-vendor",
+          "object-level-authz"
+        ],
+        "test": "tests/security/marketplace-tenant.test.ts"
+      },
+      {
+        "id": "MKT-02",
+        "description": "Vendor changes their own commission rate.",
+        "stride": [
+          "E",
+          "T"
+        ],
+        "mitigatedBy": [
+          "object-level-authz",
+          "audit-log"
+        ],
+        "test": "tests/security/marketplace-commission.test.ts"
+      },
+      {
+        "id": "MKT-03",
+        "description": "Customer self-registers as a vendor and gains vendor rights without approval.",
+        "stride": [
+          "E"
+        ],
+        "mitigatedBy": [
+          "object-level-authz",
+          "audit-log"
+        ],
+        "test": "tests/security/marketplace-escalation.test.ts"
+      }
+    ],
+    "securityTests": [
+      "tests/security/marketplace-*.test.ts"
+    ]
+  }
+}

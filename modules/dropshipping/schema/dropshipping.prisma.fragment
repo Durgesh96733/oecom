@@ -1,0 +1,29 @@
+// dropshipping: supplier SKUs mapped to store products, and a log of sync runs.
+
+model SupplierProduct {
+  id           String    @id @default(cuid())
+  sku          String    @unique
+  productId    String    @unique
+  // Supplier data (untrusted, validated): what we pay, their stock and shipping time.
+  costMinor    Int
+  stock        Int
+  shipMinDays  Int
+  shipMaxDays  Int
+  lastSyncedAt DateTime  @default(now())
+  createdAt    DateTime  @default(now())
+}
+
+model SupplierSyncRun {
+  id         String    @id @default(cuid())
+  // running | ok | failed
+  status     String
+  imported   Int       @default(0)
+  updated    Int       @default(0)
+  rejected   Int       @default(0)
+  deactivated Int      @default(0)
+  // Short, generic message (never the key, never raw responses).
+  error      String?
+  startedAt  DateTime  @default(now())
+  finishedAt DateTime?
+  @@index([startedAt])
+}

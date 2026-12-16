@@ -1,0 +1,293 @@
+{
+  "schemaVersion": 1,
+  "id": "b2b-wholesale",
+  "version": "0.1.0",
+  "kind": "capability",
+  "status": "stable",
+  "description": "Wholesale for approved company buyers: tiered prices with minimum order quantities, large quantities, approval of buyers' orders above a company limit, and quotes (request \u2192 store offer \u2192 company acceptance \u2192 hosted payment).",
+  "activatesWhen": {
+    "businessModels": [
+      "b2b-wholesale"
+    ]
+  },
+  "requires": [
+    "b2b-experience"
+  ],
+  "conflictsWith": [],
+  "questions": [
+    {
+      "id": "moqDefault",
+      "prompt": "Default minimum order quantity?",
+      "type": "integer",
+      "default": 1,
+      "integer": {
+        "min": 1,
+        "max": 100000
+      }
+    },
+    {
+      "id": "requireApproval",
+      "prompt": "Require approval for company orders above a limit?",
+      "type": "confirm",
+      "default": true
+    },
+    {
+      "id": "netTerms",
+      "prompt": "Offer payment terms to approved companies (pay later by invoice)?",
+      "type": "select",
+      "default": "none",
+      "options": [
+        {
+          "value": "none",
+          "label": "No: pay at checkout"
+        },
+        {
+          "value": "net-15",
+          "label": "Net 15"
+        },
+        {
+          "value": "net-30",
+          "label": "Net 30"
+        },
+        {
+          "value": "net-60",
+          "label": "Net 60"
+        }
+      ]
+    }
+  ],
+  "contributes": {
+    "features": [
+      "credit-limits",
+      "moq",
+      "net-terms",
+      "order-approval",
+      "quotes",
+      "tiered-pricing"
+    ],
+    "dataModels": {
+      "fragments": [
+        "schema/b2b-wholesale.prisma.fragment"
+      ],
+      "extends": [
+        {
+          "model": "Product",
+          "field": "priceTiers",
+          "definition": "PriceTier[]"
+        },
+        {
+          "model": "Product",
+          "field": "wholesaleMoq",
+          "definition": "Int?"
+        },
+        {
+          "model": "Company",
+          "field": "creditLimitMinor",
+          "definition": "Int @default(0)"
+        }
+      ]
+    },
+    "checkoutSteps": [],
+    "layouts": {
+      "productPage.tierPricing": "src/components/slots/TierPricing.tsx",
+      "checkout.b2bActions": "src/components/slots/CheckoutB2bActions.tsx",
+      "account.approvals": "src/components/slots/AccountApprovals.tsx",
+      "account.quotes": "src/components/slots/AccountQuotes.tsx",
+      "admin.quotes": "src/components/slots/AdminQuotes.tsx",
+      "admin.companyCredit": "src/components/slots/AdminCompanyCredit.tsx"
+    },
+    "routes": [
+      {
+        "path": "/api/approvals",
+        "kind": "api",
+        "access": "company-member",
+        "methods": [
+          "POST"
+        ],
+        "rateLimit": "strict",
+        "resource": "approval"
+      },
+      {
+        "path": "/api/approvals/[id]/[decision]",
+        "kind": "api",
+        "access": "company-member",
+        "methods": [
+          "POST"
+        ],
+        "rateLimit": "strict",
+        "resource": "approval"
+      },
+      {
+        "path": "/api/quotes",
+        "kind": "api",
+        "access": "company-member",
+        "methods": [
+          "POST"
+        ],
+        "rateLimit": "strict",
+        "resource": "quote"
+      },
+      {
+        "path": "/api/quotes/[id]/[decision]",
+        "kind": "api",
+        "access": "company-member",
+        "methods": [
+          "POST"
+        ],
+        "rateLimit": "strict",
+        "resource": "quote"
+      },
+      {
+        "path": "/api/admin/quotes/[id]/offer",
+        "kind": "api",
+        "access": "admin",
+        "methods": [
+          "POST"
+        ],
+        "rateLimit": "strict",
+        "resource": "quote"
+      },
+      {
+        "path": "/api/admin/companies/[id]/credit",
+        "kind": "api",
+        "access": "admin",
+        "methods": [
+          "POST"
+        ],
+        "rateLimit": "strict",
+        "resource": "company"
+      }
+    ],
+    "env": [],
+    "seed": [
+      "prisma/seeds/b2b-wholesale.ts"
+    ],
+    "hooks": "src/modules/b2b-wholesale/hooks.ts"
+  },
+  "security": {
+    "threatModel": "docs/threats/b2b-wholesale.md",
+    "assets": [
+      "wholesale price tiers",
+      "negotiated quote prices",
+      "the company approval rule",
+      "order totals sent to the payment provider"
+    ],
+    "trustBoundaries": [
+      {
+        "from": "company buyer",
+        "to": "pricing (core)",
+        "data": "product id and quantity"
+      },
+      {
+        "from": "company buyer",
+        "to": "approval request",
+        "data": "cart (snapshot bound to version and total)"
+      },
+      {
+        "from": "approver",
+        "to": "approval decision",
+        "data": "approval id"
+      },
+      {
+        "from": "company member",
+        "to": "quote request",
+        "data": "completed checkout (snapshot)"
+      },
+      {
+        "from": "store admin",
+        "to": "quote offer",
+        "data": "unit prices, shipping, validity"
+      },
+      {
+        "from": "approver",
+        "to": "quote acceptance",
+        "data": "quote id"
+      }
+    ],
+    "requiredControls": [
+      "admin-mfa-required",
+      "admin-route-isolation",
+      "audit-log",
+      "integer-money",
+      "inventory-row-lock",
+      "object-level-authz",
+      "order-state-machine",
+      "quantity-bounds",
+      "rate-limit-sensitive",
+      "server-side-pricing",
+      "tenant-isolation-company",
+      "zod-boundary-validation"
+    ],
+    "abuseCases": [
+      {
+        "id": "B2B-01",
+        "description": "Buyer from company A sees or acts on company B's quotes, approvals or negotiated prices; a retail or pending-company customer gets wholesale prices.",
+        "stride": [
+          "I",
+          "S"
+        ],
+        "mitigatedBy": [
+          "tenant-isolation-company",
+          "object-level-authz"
+        ],
+        "test": "tests/security/b2b-wholesale-tenant.test.ts"
+      },
+      {
+        "id": "B2B-02",
+        "description": "Client changes a quote total or price, accepts a quote twice / after expiry, or an offer is changed after acceptance.",
+        "stride": [
+          "T"
+        ],
+        "mitigatedBy": [
+          "server-side-pricing",
+          "order-state-machine",
+          "audit-log"
+        ],
+        "test": "tests/security/b2b-wholesale-quote-tamper.test.ts"
+      },
+      {
+        "id": "B2B-03",
+        "description": "Order under the minimum order quantity gets the wholesale price; huge quantities overflow totals.",
+        "stride": [
+          "T"
+        ],
+        "mitigatedBy": [
+          "quantity-bounds",
+          "server-side-pricing",
+          "integer-money"
+        ],
+        "test": "tests/security/b2b-wholesale-moq.test.ts"
+      },
+      {
+        "id": "B2B-04",
+        "description": "Buyer approves their own order, pays above the limit without approval, or changes the cart after approval.",
+        "stride": [
+          "E",
+          "T"
+        ],
+        "mitigatedBy": [
+          "object-level-authz",
+          "audit-log"
+        ],
+        "test": "tests/security/b2b-wholesale-approval.test.ts"
+      },
+      {
+        "id": "B2B-05",
+        "description": "A customer or unapproved company buys on credit, a company exceeds or raises its own credit limit, or buyers skip approval by paying later.",
+        "stride": [
+          "E",
+          "T"
+        ],
+        "mitigatedBy": [
+          "tenant-isolation-company",
+          "admin-mfa-required",
+          "order-state-machine"
+        ],
+        "test": "tests/security/b2b-wholesale-net-terms.test.ts"
+      }
+    ],
+    "securityTests": [
+      "tests/security/b2b-wholesale-*.test.ts"
+    ]
+  }
+}

@@ -1,0 +1,3 @@
+# ZAP rule overrides: <rule id>\t<IGNORE|WARN|FAIL>\t(<name>)
+# Every IGNORE or WARN downgrade needs a row "suppress:zap:<rule id>" in docs/security/accepted-risks.md.
+# Empty on purpose until the first CI run shows real findings (Phase 5 tunes this with justifications).

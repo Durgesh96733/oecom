@@ -1,0 +1,30 @@
+{
+  "name": "@oecom/create-store",
+  "version": "0.1.0",
+  "description": "Generate a secure ecommerce store whose features, data model, checkout and layouts follow your business.",
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "bin": {
+    "create-store": "./dist/index.js"
+  },
+  "files": [
+    "dist",
+    "modules",
+    "templates"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "@clack/prompts": "1.9.0",
+    "@oecom/core": "workspace:*"
+  },
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  }
+}

@@ -1,0 +1,57 @@
+// b2b-wholesale: tier prices, order approvals, quotes.
+
+model PriceTier {
+  id             String   @id @default(cuid())
+  productId      String
+  product        Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  // Applies when the line quantity is at least this (and at least the product's MOQ).
+  minQuantity    Int
+  unitPriceMinor Int
+  @@unique([productId, minQuantity])
+}
+
+model Approval {
+  id            String    @id @default(cuid())
+  companyId     String
+  requestedById String
+  // Bound to one exact cart state: any change to the cart needs a new approval.
+  cartId        String
+  cartVersion   Int
+  totalMinor    Int
+  currency      String
+  // SHA-256 of the checkout details (shipping address, method, PO…): changing any of them after
+  // approval needs a new approval (red-team RT-27).
+  stepDataHash  String
+  // Snapshot of the priced lines, for the approver to read.
+  linesJson     String
+  // pending | approved | rejected
+  status        String    @default("pending")
+  decidedById   String?
+  decidedAt     DateTime?
+  createdAt     DateTime  @default(now())
+  @@unique([cartId, cartVersion])
+  @@index([companyId, status])
+}
+
+model Quote {
+  id            String    @id @default(cuid())
+  companyId     String
+  requestedById String
+  // requested | offered | accepted | declined
+  status        String    @default("requested")
+  currency      String
+  // Snapshot of the requested lines (product, option, name, quantity, list price at request time).
+  linesJson     String
+  // Checkout step data at request time (e.g. shipping address, PO), reused for the order.
+  stepDataJson  String
+  // Offer: per-line unit prices (same order as linesJson), shipping and total, set by the store admin.
+  offerJson     String?
+  shippingMinor Int?
+  totalMinor    Int?
+  validUntil    DateTime?
+  orderId       String?   @unique
+  decidedById   String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  @@index([companyId, status])
+}

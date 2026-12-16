@@ -1,0 +1,132 @@
+{
+  "schemaVersion": 1,
+  "id": "niche-pet-care",
+  "version": "0.1.0",
+  "kind": "niche-pack",
+  "status": "stable",
+  "description": "Pet care niche pack: product attributes shown on product pages and, where marked, used as catalog filters; sample data.",
+  "activatesWhen": {
+    "niche": [
+      "pet-care"
+    ]
+  },
+  "requires": [],
+  "conflictsWith": [],
+  "contributes": {
+    "features": [
+      "product-attributes",
+      "catalog-filters"
+    ],
+    "dataModels": {
+      "fragments": [],
+      "extends": []
+    },
+    "checkoutSteps": [],
+    "layouts": {},
+    "routes": [],
+    "env": [],
+    "seed": [
+      "prisma/seeds/niche-pet-care.ts"
+    ],
+    "attributes": [
+      {
+        "key": "species",
+        "label": "For",
+        "type": "enum",
+        "values": [
+          "Dog",
+          "Cat",
+          "Bird",
+          "Fish",
+          "Small animal"
+        ],
+        "filterable": true
+      },
+      {
+        "key": "lifeStage",
+        "label": "Life stage",
+        "type": "enum",
+        "values": [
+          "Young",
+          "Adult",
+          "Senior",
+          "All"
+        ],
+        "filterable": true
+      },
+      {
+        "key": "petSize",
+        "label": "Pet size",
+        "type": "enum",
+        "values": [
+          "Small",
+          "Medium",
+          "Large",
+          "All"
+        ],
+        "filterable": true
+      },
+      {
+        "key": "weight",
+        "label": "Pack size",
+        "type": "number",
+        "unit": "kg",
+        "filterable": false
+      }
+    ]
+  },
+  "security": {
+    "threatModel": "docs/threats/niche-pet-care.md",
+    "assets": [
+      "product attribute data",
+      "catalog filter queries"
+    ],
+    "trustBoundaries": [
+      {
+        "from": "shopper browser",
+        "to": "catalog page",
+        "data": "filter query parameters"
+      },
+      {
+        "from": "store admin / seed",
+        "to": "product pages",
+        "data": "attribute values"
+      }
+    ],
+    "requiredControls": [
+      "output-encoding",
+      "zod-boundary-validation",
+      "no-raw-sql"
+    ],
+    "abuseCases": [
+      {
+        "id": "NCH-01",
+        "description": "Attribute values stored in the database render as script or markup on the storefront.",
+        "stride": [
+          "T"
+        ],
+        "mitigatedBy": [
+          "output-encoding"
+        ],
+        "test": "tests/security/niche-pet-care-attributes.test.ts"
+      },
+      {
+        "id": "NCH-02",
+        "description": "Crafted catalog filter parameters inject query conditions, reach undeclared attributes or overload the catalog query.",
+        "stride": [
+          "T",
+          "D",
+          "I"
+        ],
+        "mitigatedBy": [
+          "zod-boundary-validation",
+          "no-raw-sql"
+        ],
+        "test": "tests/security/niche-pet-care-attributes.test.ts"
+      }
+    ],
+    "securityTests": [
+      "tests/security/niche-pet-care-*.test.ts"
+    ]
+  }
+}

@@ -1,0 +1,52 @@
+{
+  "schemaVersion": 1,
+  "id": "atelier",
+  "name": "Atelier",
+  "version": "1.0.0",
+  "description": "Calm, editorial look for fashion, beauty and art: serif headings, soft neutrals, generous space.",
+  "author": "oecom",
+  "license": "MIT",
+  "supports": {
+    "productTypes": [
+      "physical",
+      "digital"
+    ],
+    "businessModels": [
+      "one-time",
+      "subscription",
+      "print-on-demand"
+    ],
+    "customerTypes": [
+      "b2c",
+      "both"
+    ],
+    "niches": [
+      "fashion",
+      "beauty",
+      "art",
+      "generic"
+    ]
+  },
+  "tokens": {
+    "color.primary": "#1f3a5f",
+    "color.text": "#15171a",
+    "color.mutedText": "#5b6168",
+    "color.background": "#fbfaf8",
+    "color.surface": "#ffffff",
+    "color.border": "#e4e1dc",
+    "radius.md": "10px",
+    "font.body": "ui-sans-serif, system-ui, sans-serif",
+    "font.heading": "ui-serif, Georgia, serif"
+  },
+  "layoutVariants": {
+    "home": "editorial",
+    "catalog": "grid",
+    "productPage": "gallery-left",
+    "cart": "page",
+    "account": "sidebar"
+  },
+  "stylesheets": [
+    "styles.css"
+  ],
+  "preview": "preview.png"
+}

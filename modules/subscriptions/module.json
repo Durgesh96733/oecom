@@ -1,0 +1,262 @@
+{
+  "schemaVersion": 1,
+  "id": "subscriptions",
+  "version": "0.1.0",
+  "kind": "capability",
+  "status": "stable",
+  "description": "Recurring plans billed by the payment provider: plan products bought through the normal checkout, renewal orders, cancel/resume at period end, hosted card update.",
+  "activatesWhen": {
+    "businessModels": [
+      "subscription"
+    ]
+  },
+  "requires": [],
+  "conflictsWith": [],
+  "questions": [
+    {
+      "id": "billingIntervals",
+      "prompt": "Which billing intervals do you offer?",
+      "type": "multiselect",
+      "default": [
+        "monthly"
+      ],
+      "options": [
+        {
+          "value": "monthly",
+          "label": "Monthly"
+        },
+        {
+          "value": "quarterly",
+          "label": "Quarterly"
+        },
+        {
+          "value": "yearly",
+          "label": "Yearly"
+        }
+      ]
+    },
+    {
+      "id": "trialDays",
+      "prompt": "Free trial length in days (0 = none)?",
+      "type": "integer",
+      "default": 0,
+      "integer": {
+        "min": 0,
+        "max": 90
+      }
+    }
+  ],
+  "contributes": {
+    "features": [
+      "plans",
+      "recurring-billing",
+      "renewal-orders",
+      "customer-self-service",
+      "hosted-card-update"
+    ],
+    "dataModels": {
+      "fragments": [
+        "schema/subscriptions.prisma.fragment"
+      ],
+      "extends": [
+        {
+          "model": "User",
+          "field": "subscriptions",
+          "definition": "Subscription[]"
+        },
+        {
+          "model": "Product",
+          "field": "plan",
+          "definition": "Plan?"
+        },
+        {
+          "model": "Order",
+          "field": "subscriptionId",
+          "definition": "String?"
+        }
+      ]
+    },
+    "checkoutSteps": [],
+    "layouts": {
+      "productPage.planInfo": "src/components/slots/PlanInfo.tsx",
+      "cart.subscriptionNote": "src/components/slots/CartPlanNote.tsx",
+      "account.subscriptions": "src/components/slots/AccountSubscriptions.tsx",
+      "admin.subscriptions": "src/components/slots/AdminSubscriptions.tsx"
+    },
+    "routes": [
+      {
+        "path": "/api/subscriptions/[id]/cancel",
+        "kind": "api",
+        "access": "customer",
+        "methods": [
+          "POST"
+        ],
+        "rateLimit": "strict",
+        "resource": "subscription"
+      },
+      {
+        "path": "/api/subscriptions/[id]/resume",
+        "kind": "api",
+        "access": "customer",
+        "methods": [
+          "POST"
+        ],
+        "rateLimit": "strict",
+        "resource": "subscription"
+      },
+      {
+        "path": "/api/subscriptions/[id]/payment-method",
+        "kind": "api",
+        "access": "customer",
+        "methods": [
+          "POST"
+        ],
+        "rateLimit": "strict",
+        "resource": "subscription"
+      }
+    ],
+    "env": [],
+    "seed": [
+      "prisma/seeds/subscriptions.ts"
+    ],
+    "hooks": "src/modules/subscriptions/hooks.ts"
+  },
+  "security": {
+    "threatModel": "docs/threats/subscriptions.md",
+    "assets": [
+      "subscription state",
+      "paid-period entitlements (renewal orders)",
+      "provider subscription and customer ids",
+      "the customer's ability to stop being charged"
+    ],
+    "trustBoundaries": [
+      {
+        "from": "browser",
+        "to": "cart and checkout",
+        "data": "product id and quantity"
+      },
+      {
+        "from": "store server",
+        "to": "payment provider",
+        "data": "recurring checkout built from the database"
+      },
+      {
+        "from": "payment provider",
+        "to": "payment webhook (core)",
+        "data": "checkout, invoice and subscription events"
+      },
+      {
+        "from": "browser",
+        "to": "subscription routes",
+        "data": "subscription id (cancel, resume, card page)"
+      }
+    ],
+    "requiredControls": [
+      "audit-log",
+      "central-policy-deny-default",
+      "data-export-delete",
+      "object-level-authz",
+      "quantity-bounds",
+      "rate-limit-sensitive",
+      "safe-redirects",
+      "server-side-pricing",
+      "webhook-amount-match",
+      "webhook-idempotency",
+      "webhook-replay-window",
+      "webhook-signature-verify",
+      "zod-boundary-validation"
+    ],
+    "abuseCases": [
+      {
+        "id": "SUB-01",
+        "description": "Customer cancels, resumes or opens the card page of another customer's subscription by changing the id.",
+        "stride": [
+          "E",
+          "T"
+        ],
+        "mitigatedBy": [
+          "object-level-authz",
+          "central-policy-deny-default"
+        ],
+        "test": "tests/security/subscriptions-idor.test.ts"
+      },
+      {
+        "id": "SUB-02",
+        "description": "Forged or foreign renewal event grants a paid period or creates a renewal order.",
+        "stride": [
+          "S",
+          "T"
+        ],
+        "mitigatedBy": [
+          "webhook-signature-verify",
+          "webhook-amount-match"
+        ],
+        "test": "tests/security/subscriptions-webhook.test.ts"
+      },
+      {
+        "id": "SUB-03",
+        "description": "Replayed, duplicated or out-of-order events extend the period twice or roll the state back.",
+        "stride": [
+          "T",
+          "R"
+        ],
+        "mitigatedBy": [
+          "webhook-replay-window",
+          "webhook-idempotency"
+        ],
+        "test": "tests/security/subscriptions-webhook.test.ts"
+      },
+      {
+        "id": "SUB-04",
+        "description": "Client gets a cheaper price, interval or trial, or bills one plan for several items.",
+        "stride": [
+          "T"
+        ],
+        "mitigatedBy": [
+          "server-side-pricing",
+          "quantity-bounds",
+          "zod-boundary-validation"
+        ],
+        "test": "tests/security/subscriptions-pricing.test.ts"
+      },
+      {
+        "id": "SUB-05",
+        "description": "Customer deletes their account but keeps being charged.",
+        "stride": [
+          "E",
+          "R"
+        ],
+        "mitigatedBy": [
+          "data-export-delete",
+          "audit-log"
+        ],
+        "test": "tests/security/subscriptions-idor.test.ts"
+      },
+      {
+        "id": "SUB-06",
+        "description": "Card-update flow redirects the browser to an attacker-chosen site.",
+        "stride": [
+          "S"
+        ],
+        "mitigatedBy": [
+          "safe-redirects"
+        ],
+        "test": "tests/security/subscriptions-idor.test.ts"
+      },
+      {
+        "id": "SUB-07",
+        "description": "Hammering cancel/resume/card page to exhaust provider API quota.",
+        "stride": [
+          "D"
+        ],
+        "mitigatedBy": [
+          "rate-limit-sensitive"
+        ],
+        "test": "tests/security/subscriptions-idor.test.ts"
+      }
+    ],
+    "securityTests": [
+      "tests/security/subscriptions-*.test.ts"
+    ]
+  }
+}

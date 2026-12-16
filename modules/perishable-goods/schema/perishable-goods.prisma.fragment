@@ -1,0 +1,13 @@
+// perishable-goods (D9): delivery windows with a fixed capacity.
+
+model DeliverySlot {
+  id        String   @id @default(cuid())
+  startsAt  DateTime
+  endsAt    DateTime
+  capacity  Int
+  // Places held by unpaid orders and taken by paid ones; given back when an unpaid order is released.
+  booked    Int      @default(0)
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+  @@index([startsAt])
+}

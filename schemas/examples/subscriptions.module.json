@@ -1,0 +1,64 @@
+{
+  "schemaVersion": 1,
+  "id": "subscriptions",
+  "version": "0.1.0",
+  "kind": "capability",
+  "status": "stable",
+  "description": "Recurring plans billed through the payment provider, with a customer self-service portal.",
+  "activatesWhen": { "businessModels": ["subscription"] },
+  "requires": [],
+  "conflictsWith": [],
+  "questions": [
+    {
+      "id": "billingIntervals",
+      "prompt": "Which billing intervals do you offer?",
+      "type": "multiselect",
+      "options": [
+        { "value": "monthly", "label": "Monthly" },
+        { "value": "quarterly", "label": "Quarterly" },
+        { "value": "yearly", "label": "Yearly" }
+      ],
+      "default": ["monthly"]
+    },
+    { "id": "trialDays", "prompt": "Free trial length in days (0 = none)?", "type": "integer", "integer": { "min": 0, "max": 90 }, "default": 0 }
+  ],
+  "contributes": {
+    "features": ["plans", "recurring-billing", "customer-portal", "dunning-emails"],
+    "dataModels": {
+      "fragments": ["schema/subscription.prisma.fragment"],
+      "extends": [{ "model": "User", "field": "subscriptions", "definition": "Subscription[]" }]
+    },
+    "checkoutSteps": [
+      { "id": "plan-select", "order": 15, "component": "components/checkout/PlanSelect.tsx", "serverHandler": "server/checkout/plan-select.ts", "when": "cart-has-subscription" }
+    ],
+    "layouts": {
+      "productPage.pricing": "components/layout/PlanPricingTable.tsx",
+      "account.main": "components/account/SubscriptionList.tsx"
+    },
+    "routes": [
+      { "path": "/account/subscriptions", "kind": "page", "access": "customer", "methods": ["GET"], "resource": "subscription" },
+      { "path": "/api/subscriptions/[id]/cancel", "kind": "api", "access": "customer", "methods": ["POST"], "rateLimit": "strict", "resource": "subscription" },
+      { "path": "/api/webhooks/subscriptions", "kind": "webhook", "access": "signed-webhook", "methods": ["POST"], "rateLimit": "standard" }
+    ],
+    "env": [
+      { "name": "STRIPE_WEBHOOK_SECRET", "required": true, "secret": true, "validator": "stripe-webhook-secret" }
+    ],
+    "seed": ["seed/plans.ts"]
+  },
+  "security": {
+    "threatModel": "docs/threats/subscriptions.md",
+    "assets": ["subscription state", "billing period entitlements", "customer payment method reference"],
+    "trustBoundaries": [
+      { "from": "browser", "to": "store server", "data": "plan id, cancel/resume requests" },
+      { "from": "payment provider", "to": "webhook route", "data": "invoice.paid, subscription.updated events" }
+    ],
+    "requiredControls": ["webhook-signature-verify", "webhook-replay-window", "webhook-amount-match", "webhook-idempotency", "object-level-authz", "server-side-pricing", "rate-limit-sensitive", "audit-log"],
+    "abuseCases": [
+      { "id": "SUB-01", "description": "Customer cancels or resumes another customer's subscription by changing the id in the URL.", "stride": ["E", "T"], "mitigatedBy": ["object-level-authz"], "test": "tests/security/subscriptions-idor.test.ts" },
+      { "id": "SUB-02", "description": "Attacker forges an invoice.paid webhook to grant a paid period without paying.", "stride": ["S", "T"], "mitigatedBy": ["webhook-signature-verify", "webhook-amount-match"], "test": "tests/security/subscriptions-webhook.test.ts#forged" },
+      { "id": "SUB-03", "description": "Replayed or duplicated webhook extends the period twice.", "stride": ["T", "R"], "mitigatedBy": ["webhook-replay-window", "webhook-idempotency"], "test": "tests/security/subscriptions-webhook.test.ts#replay" },
+      { "id": "SUB-04", "description": "Client submits a cheaper plan price id than the plan shown.", "stride": ["T"], "mitigatedBy": ["server-side-pricing"], "test": "tests/security/subscriptions-pricing.test.ts" }
+    ],
+    "securityTests": ["tests/security/subscriptions-*.test.ts"]
+  }
+}

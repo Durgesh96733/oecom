@@ -1,0 +1,64 @@
+name: release
+# Publishes @oecom/core and @oecom/create-store when a version tag (v*) is pushed.
+# SR-B-11: npm provenance (Sigstore-signed build attestation via GitHub OIDC), CycloneDX SBOM
+# attached to the GitHub release, and a release gate that must pass first.
+on:
+  push:
+    tags: ["v*"]
+permissions:
+  contents: read
+jobs:
+  gate:
+    name: Release gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with: { egress-policy: audit }
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: "22", cache: pnpm }
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+      - run: pnpm run lint && pnpm run typecheck && pnpm run test
+      - run: pnpm run validate:modules && pnpm run check:suppressions && node scripts/gen-module-docs.mjs --check
+      - run: pnpm run build
+      - name: Release gate (version, changelog, allowed stubs)
+        env: { TAG: "${{ github.ref_name }}" }
+        run: node scripts/release-gate.mjs "$TAG"
+      - run: bash scripts/package-smoke.sh
+
+  publish:
+    name: Publish with provenance
+    needs: gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: npm
+    permissions:
+      contents: write # create the GitHub release and attach the SBOM
+      id-token: write # npm provenance (OIDC)
+    steps:
+      - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with: { egress-policy: audit }
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: "22", cache: pnpm, registry-url: "https://registry.npmjs.org" }
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+      - run: pnpm run build && node scripts/prepack-cli.mjs
+      - name: SBOM (CycloneDX via Syft)
+        uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
+        with:
+          format: cyclonedx-json
+          output-file: sbom.cdx.json
+          upload-artifact: false
+      - name: Publish (core first; create-store depends on it)
+        env: { NODE_AUTH_TOKEN: "${{ secrets.NPM_TOKEN }}" }
+        run: |
+          pnpm --filter @oecom/core publish --access public --no-git-checks --provenance
+          pnpm --filter @oecom/create-store publish --access public --no-git-checks --provenance
+      - name: GitHub release with the SBOM
+        env: { GH_TOKEN: "${{ github.token }}", TAG: "${{ github.ref_name }}" }
+        run: gh release create "$TAG" sbom.cdx.json --title "$TAG" --notes "See CHANGELOG.md. Packages are published with npm provenance."

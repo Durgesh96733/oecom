@@ -1,0 +1,45 @@
+// digital-goods: private files, download grants, license keys.
+
+model DigitalAsset {
+  id         String   @id @default(cuid())
+  productId  String   @unique
+  product    Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  // 32 random hex characters; the ONLY thing used to build the storage path.
+  storageKey String   @unique
+  // Sanitised display name, used only in Content-Disposition.
+  fileName   String
+  // Detected from the file's bytes, not from the uploader's claim.
+  mimeType   String
+  sizeBytes  Int
+  sha256     String
+  updatedAt  DateTime @updatedAt
+}
+
+model DownloadGrant {
+  id             String       @id @default(cuid())
+  orderId        String
+  order          Order        @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  // One grant per paid order line: replayed webhooks cannot create more.
+  orderLineId    String       @unique
+  userId         String
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  productId      String
+  downloadLimit  Int
+  downloadsUsed  Int          @default(0)
+  lastDownloadAt DateTime?
+  createdAt      DateTime     @default(now())
+  licenseKeys    LicenseKey[]
+  @@index([userId])
+}
+
+model LicenseKey {
+  id            String        @id @default(cuid())
+  grantId       String
+  grant         DownloadGrant @relation(fields: [grantId], references: [id], onDelete: Cascade)
+  // SHA-256 of the normalised key: used for validation lookups.
+  keyHash       String        @unique
+  // AES-256-GCM ciphertext: lets the owner see their key; never stored in plaintext.
+  keyCiphertext String
+  status        String        @default("active")
+  createdAt     DateTime      @default(now())
+}

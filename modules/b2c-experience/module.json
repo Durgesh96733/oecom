@@ -1,0 +1,248 @@
+{
+  "schemaVersion": 1,
+  "id": "b2c-experience",
+  "version": "0.1.0",
+  "kind": "experience",
+  "status": "stable",
+  "description": "Consumer features: product reviews by verified buyers (moderated), wishlists, guest checkout for physical-only carts (temporary accounts, D17), and promo codes split across order lines.",
+  "activatesWhen": {
+    "customerType": [
+      "b2c",
+      "both"
+    ]
+  },
+  "requires": [],
+  "conflictsWith": [],
+  "questions": [
+    {
+      "id": "guestCheckout",
+      "prompt": "Allow guest checkout for physical-only carts?",
+      "type": "confirm",
+      "default": true
+    },
+    {
+      "id": "reviewModeration",
+      "prompt": "Review moderation?",
+      "type": "select",
+      "default": "pre",
+      "options": [
+        {
+          "value": "pre",
+          "label": "Approve before publishing"
+        },
+        {
+          "value": "post",
+          "label": "Publish, then moderate"
+        }
+      ]
+    }
+  ],
+  "contributes": {
+    "features": [
+      "reviews",
+      "wishlist",
+      "guest-checkout",
+      "promo-codes"
+    ],
+    "dataModels": {
+      "fragments": [
+        "schema/b2c-experience.prisma.fragment"
+      ],
+      "extends": [
+        {
+          "model": "Cart",
+          "field": "couponCode",
+          "definition": "String?"
+        }
+      ]
+    },
+    "checkoutSteps": [],
+    "layouts": {
+      "productPage.reviews": "src/components/slots/Reviews.tsx",
+      "productPage.wishlist": "src/components/slots/Wishlist.tsx",
+      "account.wishlist": "src/components/slots/AccountWishlist.tsx",
+      "cart.promoCode": "src/components/slots/PromoCode.tsx",
+      "accountStep.guest": "src/components/slots/GuestCheckout.tsx",
+      "orderDetail.guestLink": "src/components/slots/GuestOrderLink.tsx",
+      "admin.reviews": "src/components/slots/AdminReviews.tsx",
+      "admin.coupons": "src/components/slots/AdminCoupons.tsx"
+    },
+    "routes": [
+      {
+        "path": "/api/checkout/guest",
+        "kind": "api",
+        "access": "public",
+        "methods": [
+          "POST"
+        ],
+        "rateLimit": "strict"
+      },
+      {
+        "path": "/api/coupons/apply",
+        "kind": "api",
+        "access": "public",
+        "methods": [
+          "POST",
+          "DELETE"
+        ],
+        "rateLimit": "strict"
+      },
+      {
+        "path": "/api/reviews",
+        "kind": "api",
+        "access": "customer",
+        "methods": [
+          "POST"
+        ],
+        "rateLimit": "strict"
+      },
+      {
+        "path": "/api/wishlist",
+        "kind": "api",
+        "access": "customer",
+        "methods": [
+          "POST"
+        ],
+        "rateLimit": "standard"
+      },
+      {
+        "path": "/api/wishlist/[id]",
+        "kind": "api",
+        "access": "customer",
+        "methods": [
+          "DELETE"
+        ],
+        "rateLimit": "standard",
+        "resource": "wishlist-item"
+      },
+      {
+        "path": "/api/admin/coupons",
+        "kind": "api",
+        "access": "admin",
+        "methods": [
+          "POST"
+        ],
+        "rateLimit": "strict",
+        "resource": "coupon"
+      },
+      {
+        "path": "/api/admin/reviews/[id]",
+        "kind": "api",
+        "access": "admin",
+        "methods": [
+          "PATCH"
+        ],
+        "rateLimit": "strict",
+        "resource": "review"
+      },
+      {
+        "path": "/order-status/[id]",
+        "kind": "page",
+        "access": "public",
+        "methods": [
+          "GET"
+        ],
+        "resource": "order"
+      }
+    ],
+    "env": [],
+    "seed": [
+      "prisma/seeds/b2c-experience.ts"
+    ],
+    "hooks": "src/modules/b2c-experience/hooks.ts"
+  },
+  "security": {
+    "threatModel": "docs/threats/b2c-experience.md",
+    "assets": [
+      "promo codes and their usage counters",
+      "reviews",
+      "wishlists",
+      "guest orders and contact e-mails",
+      "signed guest order links"
+    ],
+    "trustBoundaries": [
+      {
+        "from": "browser",
+        "to": "store server",
+        "data": "reviews, coupon codes, wishlist changes, guest contact e-mail"
+      },
+      {
+        "from": "link holder",
+        "to": "store server",
+        "data": "signed guest order link"
+      }
+    ],
+    "requiredControls": [
+      "audit-log",
+      "coupon-atomic-redeem",
+      "csp-nonce",
+      "object-level-authz",
+      "output-encoding",
+      "rate-limit-sensitive",
+      "zod-boundary-validation"
+    ],
+    "abuseCases": [
+      {
+        "id": "B2C-01",
+        "description": "Same single-use coupon redeemed twice by concurrent checkouts.",
+        "stride": [
+          "T"
+        ],
+        "mitigatedBy": [
+          "coupon-atomic-redeem"
+        ],
+        "test": "tests/security/b2c-experience-coupon-race.test.ts"
+      },
+      {
+        "id": "B2C-02",
+        "description": "Coupon codes brute-forced.",
+        "stride": [
+          "S"
+        ],
+        "mitigatedBy": [
+          "rate-limit-sensitive"
+        ],
+        "test": "tests/security/b2c-experience-coupon-bruteforce.test.ts"
+      },
+      {
+        "id": "B2C-03",
+        "description": "Stored XSS in review text.",
+        "stride": [
+          "T"
+        ],
+        "mitigatedBy": [
+          "output-encoding",
+          "csp-nonce"
+        ],
+        "test": "tests/security/b2c-experience-review-xss.test.ts"
+      },
+      {
+        "id": "B2C-04",
+        "description": "Customer reads or edits another customer's wishlist.",
+        "stride": [
+          "I"
+        ],
+        "mitigatedBy": [
+          "object-level-authz"
+        ],
+        "test": "tests/security/b2c-experience-wishlist-idor.test.ts"
+      },
+      {
+        "id": "B2C-05",
+        "description": "Guest accounts used to reach account features, created in bulk, merged into someone else's account, or a guest order link forged.",
+        "stride": [
+          "S",
+          "E"
+        ],
+        "mitigatedBy": [
+          "object-level-authz",
+          "rate-limit-sensitive"
+        ],
+        "test": "tests/security/b2c-experience-guest.test.ts"
+      }
+    ],
+    "securityTests": [
+      "tests/security/b2c-experience-*.test.ts"
+    ]
+  }
+}

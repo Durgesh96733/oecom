@@ -1,0 +1,13 @@
+#!/bin/sh
+# Enable with: git config core.hooksPath .githooks
+# Blocks commits that contain secrets. Requires gitleaks (and optionally trufflehog) on PATH.
+set -e
+if command -v gitleaks >/dev/null 2>&1; then
+  gitleaks git --pre-commit --staged --redact --no-banner
+else
+  echo "pre-commit: gitleaks not found — install it (https://github.com/gitleaks/gitleaks) to scan for secrets." >&2
+  exit 1
+fi
+if command -v trufflehog >/dev/null 2>&1; then
+  trufflehog git file://. --since-commit HEAD --results=verified,unknown --fail --no-update
+fi

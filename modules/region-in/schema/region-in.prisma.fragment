@@ -1,0 +1,7 @@
+// region-in: sequential GST invoice numbers, one counter per Indian financial year (April–March).
+
+model GstInvoiceCounter {
+  // e.g. "2026-27"
+  financialYear String @id
+  next          Int    @default(1)
+}

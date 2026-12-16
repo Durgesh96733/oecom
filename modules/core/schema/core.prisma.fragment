@@ -1,0 +1,222 @@
+// Core data model. Portable across SQLite (dev) and PostgreSQL (prod): no native types,
+// no enums (states are validated by the app's state machine), money as integer minor units.
+
+model User {
+  id               String    @id
+  name             String
+  email            String    @unique
+  emailVerified    Boolean   @default(false)
+  image            String?
+  role             String    @default("customer")
+  twoFactorEnabled Boolean?  @default(false)
+  // D17 guest checkout: a temporary account (Better Auth anonymous plugin) and the contact
+  // e-mail the guest gave (the account's own e-mail is a placeholder on the .invalid domain).
+  isAnonymous      Boolean?  @default(false)
+  guestEmail       String?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+  sessions         Session[]
+  accounts         Account[]
+  twoFactors       TwoFactor[]
+  orders           Order[]
+  carts            Cart[]
+  @@map("user")
+}
+
+model Session {
+  id        String   @id
+  expiresAt DateTime
+  token     String   @unique
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  ipAddress String?
+  userAgent String?
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@index([userId])
+  @@map("session")
+}
+
+model Account {
+  id                    String    @id
+  accountId             String
+  providerId            String
+  userId                String
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accessToken           String?
+  refreshToken          String?
+  idToken               String?
+  accessTokenExpiresAt  DateTime?
+  refreshTokenExpiresAt DateTime?
+  scope                 String?
+  password              String?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+  @@index([userId])
+  @@map("account")
+}
+
+model Verification {
+  id         String   @id
+  identifier String
+  value      String
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+  @@index([identifier])
+  @@map("verification")
+}
+
+model TwoFactor {
+  id                      String    @id
+  secret                  String
+  backupCodes             String
+  userId                  String
+  verified                Boolean?  @default(true)
+  failedVerificationCount Int?      @default(0)
+  lockedUntil             DateTime?
+  user                    User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@index([userId])
+  @@map("twoFactor")
+}
+
+model Product {
+  id          String      @id @default(cuid())
+  slug        String      @unique
+  // physical | digital | services | perishable — decides which checkout steps apply
+  kind        String      @default("physical")
+  name        String
+  description String      @default("")
+  priceMinor  Int
+  currency    String
+  stock       Int?
+  active      Boolean     @default(true)
+  imageUrl    String?
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+  cartLines   CartLine[]
+  orderLines  OrderLine[]
+  attributes  ProductAttribute[]
+}
+
+// Niche attributes (size, warranty, level…). Keys and allowed values come from the active niche
+// pack (src/generated/attributes.ts); filters only ever use declared keys and values.
+model ProductAttribute {
+  id        String  @id @default(cuid())
+  productId String
+  product   Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  key       String
+  value     String
+  @@unique([productId, key])
+  @@index([key, value])
+}
+
+model Cart {
+  id         String           @id @default(cuid())
+  tokenHash  String           @unique
+  userId     String?
+  user       User?            @relation(fields: [userId], references: [id], onDelete: SetNull)
+  version    Int              @default(0)
+  createdAt  DateTime         @default(now())
+  updatedAt  DateTime         @updatedAt
+  lines      CartLine[]
+  checkout   CheckoutSession?
+  @@index([userId])
+}
+
+model CartLine {
+  id        String  @id @default(cuid())
+  cartId    String
+  cart      Cart    @relation(fields: [cartId], references: [id], onDelete: Cascade)
+  productId String
+  product   Product @relation(fields: [productId], references: [id])
+  // Set by modules that support product options (physical-goods adds the relation).
+  variantId String?
+  // productId, or productId:variantId — one line per product option.
+  lineKey   String
+  quantity  Int
+  @@unique([cartId, lineKey])
+}
+
+model CheckoutSession {
+  id             String   @id @default(cuid())
+  cartId         String   @unique
+  cart           Cart     @relation(fields: [cartId], references: [id], onDelete: Cascade)
+  cartVersion    Int
+  completedSteps String   @default("[]")
+  data           String   @default("{}")
+  updatedAt      DateTime @updatedAt
+}
+
+model Order {
+  id                String         @id @default(cuid())
+  number            String         @unique
+  userId            String?
+  user              User?          @relation(fields: [userId], references: [id], onDelete: SetNull)
+  status            String
+  currency          String
+  subtotalMinor     Int
+  taxMinor          Int
+  shippingMinor     Int
+  // D17: discount (promo code) already split across the lines; total = subtotal - discount + shipping + tax
+  discountMinor     Int            @default(0)
+  totalMinor        Int
+  idempotencyKey    String         @unique
+  paymentProvider   String
+  providerSessionId String?        @unique
+  expiresAt         DateTime
+  // Pay-later orders with terms (D16): when the payment is due.
+  paymentDueAt      DateTime?
+  createdAt         DateTime       @default(now())
+  updatedAt         DateTime       @updatedAt
+  lines             OrderLine[]
+  paymentEvents     PaymentEvent[]
+  @@index([userId])
+  @@index([status])
+}
+
+model OrderLine {
+  id             String  @id @default(cuid())
+  orderId        String
+  order          Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  productId      String
+  product        Product @relation(fields: [productId], references: [id])
+  variantId      String?
+  variantName    String?
+  nameSnapshot   String
+  unitPriceMinor Int
+  quantity       Int
+  lineTotalMinor Int
+  // D17: this line's share of the order discount (0 ≤ share ≤ lineTotalMinor)
+  discountMinor  Int     @default(0)
+}
+
+model PaymentEvent {
+  id              String   @id @default(cuid())
+  provider        String
+  providerEventId String   @unique
+  type            String
+  orderId         String?
+  order           Order?   @relation(fields: [orderId], references: [id], onDelete: SetNull)
+  outcome         String
+  createdAt       DateTime @default(now())
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  actorId   String?
+  actorRole String
+  action    String
+  target    String
+  detail    String   @default("{}")
+  ipHash    String?
+  createdAt DateTime @default(now())
+  @@index([action])
+  @@index([createdAt])
+}
+
+model RateLimitBucket {
+  key         String   @id
+  windowStart DateTime
+  count       Int
+}

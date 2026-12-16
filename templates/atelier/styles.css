@@ -1,0 +1,3 @@
+/* First-party template stylesheet. It follows the same rules as custom templates: no imports, no remote URLs. */
+.hero-title { letter-spacing: -0.01em; }
+h1, h2 { font-weight: 500; }

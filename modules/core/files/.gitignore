@@ -1,0 +1,14 @@
+node_modules/
+.next/
+out/
+coverage/
+src/generated/prisma/
+*.db
+*.db-journal
+.env
+.env.*
+!.env.example
+*.log
+# Private uploaded files (digital products) and test scratch space: never commit.
+storage/
+tests/.tmp/
