@@ -1,0 +1,12 @@
+# Trivy ignore file for generated stores (used by .github/workflows/security.yml).
+# Every entry needs a row "suppress:trivy:<id>" in docs/security/accepted-risks.md and an expiry date.
+licenses:
+  - id: LGPL-3.0-or-later
+    paths:
+      - pnpm-lock.yaml
+    statement: >-
+      Only package with this licence is @img/sharp-libvips-* (libvips, pulled in by Next.js' optional
+      image optimiser 'sharp'). It is used unmodified as a separately shipped, dynamically loaded
+      library, which the LGPL permits for closed and open applications alike. Re-check if any other
+      LGPL package appears.
+    expired_at: 2028-06-30

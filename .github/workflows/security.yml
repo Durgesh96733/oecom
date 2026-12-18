@@ -236,6 +236,7 @@ jobs:
           scanners: vuln,license,misconfig
           severity: HIGH,CRITICAL
           skip-dirs: node_modules/.cache,.next
+          trivyignores: security/trivy/trivyignore.yaml
           exit-code: "1"
       - name: Docker image builds with placeholders only, and refuses to start without real secrets
         working-directory: ${{ env.STORE_DIR }}
