@@ -82,7 +82,8 @@ jobs:
           "$RUNNER_TEMP/gitleaks" dir --redact --no-banner --exit-code 1 .
       - uses: trufflesecurity/trufflehog@4ef51f69ca6347aaa76a5e64a87eac9c0c909f71 # v3.100.1
         with:
-          extra_args: --results=verified,unknown --fail
+          # The action adds --fail itself; passing it again is an error ("flag 'fail' cannot be repeated").
+          extra_args: --results=verified,unknown
 
   dependencies:
     name: Dependencies · pnpm audit · Trivy · SBOM (Syft) + Grype
