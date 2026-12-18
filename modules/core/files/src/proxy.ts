@@ -22,7 +22,9 @@ export function proxy(req: NextRequest) {
   const dev = process.env.NODE_ENV === "development";
   const csp = [
     "default-src 'self'",
-    `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${dev ? " 'unsafe-eval'" : ""}`,
+    // Same-origin scripts (Next's chunks) and nonced inline scripts only. No 'strict-dynamic': it would
+    // let a nonced script load scripts from ANY origin, which scanners rightly report as a wildcard.
+    `script-src 'self' 'nonce-${nonce}'${dev ? " 'unsafe-eval'" : ""}`,
     `style-src 'self' 'nonce-${nonce}'${dev ? " 'unsafe-inline'" : ""}`,
     // Inline style *attributes* cannot run script; Next's route announcer needs them.
     "style-src-attr 'unsafe-inline'",

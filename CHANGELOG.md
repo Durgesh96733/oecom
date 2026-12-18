@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### First CI run fixes — 2026-12-18
+- CI: gitleaks download kept its release name so the checksum check can find it (blocked the secrets job and all 12 store jobs); gitleaks now downloads outside the scanned checkout
+- Stores: `script-src` drops `'strict-dynamic'` (ZAP "CSP: Wildcard Directive": it lets nonced scripts load any origin); same-origin chunks and nonced inline scripts only
+- Stores: `Cross-Origin-Embedder-Policy: require-corp` (ZAP 90004, Spectre isolation)
+- ZAP: rules 10049 and 10031 ignored with recorded justifications
+
 ### Phase 5 — 2026-12-09
 - DAST: `scripts/dast-probe.mjs` (46 app-specific black-box checks; self-tested against an insecure server) added to CI next to ZAP and Nuclei, now on all 12 matrix stores
 - Release: `release.yml` publishes `@oecom/core` and `@oecom/create-store` with npm provenance after a release gate (`scripts/release-gate.mjs`), with a CycloneDX SBOM on the GitHub release; `scripts/package-smoke.sh` installs the packed tarballs and generates a store through the bin symlink (CI job)

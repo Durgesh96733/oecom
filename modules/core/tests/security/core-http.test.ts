@@ -46,8 +46,10 @@ describe("CORE-09 output encoding and security headers", () => {
     const a = proxy(new NextRequest("http://localhost:3000/"));
     const b = proxy(new NextRequest("http://localhost:3000/"));
     const csp = a.headers.get("content-security-policy") ?? "";
-    expect(csp).toMatch(/script-src 'self' 'nonce-[A-Za-z0-9+/=]{20,}' 'strict-dynamic'/);
-    expect(csp.split(";").find((d) => d.trim().startsWith("script-src"))).not.toContain("unsafe-inline");
+    const scriptSrc = csp.split(";").find((d) => d.trim().startsWith("script-src")) ?? "";
+    expect(scriptSrc.trim()).toMatch(/^script-src 'self' 'nonce-[A-Za-z0-9+/=]{20,}'$/);
+    // No 'strict-dynamic' (lets nonced scripts load any origin), no wildcards, no unsafe-inline.
+    for (const bad of ["strict-dynamic", "unsafe-inline", "*", "http:", "https:"]) expect(scriptSrc).not.toContain(bad);
     for (const d of ["frame-ancestors 'none'", "object-src 'none'", "base-uri 'none'", "default-src 'self'"]) expect(csp).toContain(d);
     expect(csp).not.toBe(b.headers.get("content-security-policy"));
   });

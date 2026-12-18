@@ -22,6 +22,8 @@ generated until it becomes `stable`.
 | Key | Tool / rule | Location | Justification | Owner | Review by |
 |---|---|---|---|---|---|
 | `suppress:gitleaks:fake-test-credentials` | gitleaks allowlist (`.gitleaks.toml`, and the copy shipped in each store) | value patterns only | The test values are deliberately fake but must look like real keys to exercise validation. Only four fake-specific patterns are allowed; no path rule (gitleaks 8.30 does not honour `AND` in dir scans — RT-18). A realistic key in a test folder is still reported (verified in dir and git mode) | maintainers | v0.2 |
+| `suppress:zap:10049` | ZAP baseline rule 10049 "Non-Storable Content" (informational) | all pages | Pages are rendered per request and per session (cart, account, CSRF-bound forms) and are sent with `Cache-Control: no-store` on purpose, so shared caches never store personal data. The rule reports that intended behaviour | maintainers | v0.2 |
+| `suppress:zap:10031` | ZAP baseline rule 10031 "User Controllable HTML Element Attribute" (informational) | catalogue filter `<option value>` on `/products?…` | Only values from the niche pack's allowlist are reflected (`parseFilters` drops anything else) and React escapes attribute values; ZAP's own text says "potential". Reflected-XSS attempts on these parameters are covered by `core-attributes` tests and the nightly active ZAP scan | maintainers | v0.2 |
 
 ## Other accepted risks
 
