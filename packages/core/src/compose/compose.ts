@@ -211,7 +211,9 @@ export async function composeStore(input: ComposeInput): Promise<PlannedFile[]> 
   const BUILD_VALUES: Record<string, (name: string) => string> = {
     "app-env": () => "test",
     "app-url": () => "http://localhost:3000",
-    "db-url": () => "file:./build.db",
+    // The Docker image is PostgreSQL-only (prisma generate uses schema.postgres.prisma), so the
+    // placeholder must select the pg adapter. Nothing connects to it during the build.
+    "db-url": () => "postgresql://localhost:5432/build-time-only",
     "payment-provider": () => "test",
     "email-provider": () => "console",
     "secret-32": (n) => `build-time-only-not-a-real-secret-${n.toLowerCase().replace(/_/g, "-")}-0123456789abcdef`,

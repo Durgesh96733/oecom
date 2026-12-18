@@ -111,6 +111,7 @@ describe("composeStore", () => {
     for (const f of [dig, phys]) {
       expect(f).toMatch(/^AUTH_SECRET='build-time-only/m);
       expect(f).toContain("PAYMENT_PROVIDER='test'");
+      expect(f).toMatch(/^DATABASE_URL='postgresql:\/\//m); // the image's Prisma client is generated for PostgreSQL
       expect(f).not.toMatch(/STRIPE|RESEND/);
       for (const line of f.split("\n").filter((l) => l && !l.startsWith("#"))) expect(line).toMatch(/^[A-Z0-9_]+='[A-Za-z0-9:/._-]+'$/);
     }
