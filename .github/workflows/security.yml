@@ -80,7 +80,7 @@ jobs:
           cd "$GITHUB_WORKSPACE"
           "$RUNNER_TEMP/gitleaks" git --redact --no-banner --exit-code 1 .
           "$RUNNER_TEMP/gitleaks" dir --redact --no-banner --exit-code 1 .
-      - uses: trufflesecurity/trufflehog@4ef51f69ca6347aaa76a5e64a87eac9c0c909f71 # v3.100.1
+      - uses: trufflesecurity/trufflehog@1b6c76a75e7c73c7b84fab503cc15fe4d3b1a821 # v3.100.2
         with:
           # The action adds --fail itself; passing it again is an error ("flag 'fail' cannot be repeated").
           extra_args: --results=verified,unknown
